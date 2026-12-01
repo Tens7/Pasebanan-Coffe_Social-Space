@@ -1355,17 +1355,24 @@ async function loadTablesFromSupabase() {
 
   data.forEach(table => {
     const area = String(table.area || "").toLowerCase().trim();
-    const status = String(table.status || "").toLowerCase().trim();
+const status = String(table.status || "").toLowerCase().trim();
 
-    let areaKey = "";
+let areaKey = "";
 
-    if (area.includes("outdoor")) {
-      areaKey = "Outdoor";
-    } else if (area.includes("indoor") && area.includes("non")) {
-      areaKey = "Indoor1";
-    } else if (area.includes("indoor")) {
-      areaKey = "Indoor2";
-    }
+if (area === "outdoor" || area.includes("outdoor")) {
+  areaKey = "Outdoor";
+} else if (
+  area === "indoor1" ||
+  area.includes("non-smoking") ||
+  area.includes("non smoking")
+) {
+  areaKey = "Indoor1";
+} else if (
+  area === "indoor2" ||
+  (area.includes("indoor") && !area.includes("non"))
+) {
+  areaKey = "Indoor2";
+}
 
     if (!areaKey) {
       console.warn("Area meja tidak dikenali:", table);
