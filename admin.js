@@ -21,14 +21,24 @@ let ordersData = [];
 let paymentsData = [];
 let tablesData = [];
 
-// =============================================
-// NAVIGASI PANEL
-// =============================================
+
+ // =============================================
+ // NAVIGASI PANEL - FIX
+ // =============================================
 
 function openPage(page) {
+  const target = document.getElementById(page);
+
+  if (!target) {
+    console.error("Halaman tidak ditemukan:", page);
+    return;
+  }
+
   document.querySelectorAll(".page").forEach(section => {
-    section.classList.toggle("active", section.id === page);
+    section.classList.remove("active");
   });
+
+  target.classList.add("active");
 
   document.querySelectorAll(".nav-item").forEach(button => {
     button.classList.toggle("active", button.dataset.page === page);
@@ -46,13 +56,25 @@ function openPage(page) {
     titles[page] || "Dashboard";
 }
 
-document.querySelectorAll(".nav-item").forEach(button => {
-  button.addEventListener("click", () => openPage(button.dataset.page));
+// Event delegation: menangani klik menu dan tombol Lihat Semua
+document.addEventListener("click", function(event) {
+  const navButton = event.target.closest(".nav-item");
+  const gotoButton = event.target.closest("[data-goto]");
+
+  if (navButton) {
+    event.preventDefault();
+    openPage(navButton.dataset.page);
+    return;
+  }
+
+  if (gotoButton) {
+    event.preventDefault();
+    openPage(gotoButton.dataset.goto);
+  }
 });
 
-document.querySelectorAll("[data-goto]").forEach(button => {
-  button.addEventListener("click", () => openPage(button.dataset.goto));
-});
+window.openPage = openPage;
+
 
 // =============================================
 // FORMAT STATUS
