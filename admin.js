@@ -1,7 +1,7 @@
 
 // =============================================
 // PASEBANAN COFFEE & SOCIAL SPACE
-// ADMIN DASHBOARD - SUPABASE
+// ADMIN DASHBOARD
 // =============================================
 
 const money = value => new Intl.NumberFormat("id-ID", {
@@ -23,6 +23,7 @@ let orderItemsData = [];
 let paymentsData = [];
 let tablesData = [];
 let loading = false;
+let refreshTimer = null;
 
 // =============================================
 // NAVIGASI
@@ -32,15 +33,18 @@ function openPage(page) {
   const target = document.getElementById(page);
   if (!target) return;
 
-  document.querySelectorAll(".page").forEach(el =>
-    el.classList.remove("active")
-  );
+  document.querySelectorAll(".page").forEach(section => {
+    section.classList.remove("active");
+  });
 
   target.classList.add("active");
 
-  document.querySelectorAll(".nav-item").forEach(button =>
-    button.classList.toggle("active", button.dataset.page === page)
-  );
+  document.querySelectorAll(".nav-item").forEach(button => {
+    button.classList.toggle(
+      "active",
+      button.dataset.page === page
+    );
+  });
 
   const titles = {
     dashboard: "Dashboard",
@@ -55,17 +59,22 @@ function openPage(page) {
 }
 
 document.addEventListener("click", event => {
-  const nav = event.target.closest(".nav-item");
-  const goto = event.target.closest("[data-goto]");
+  const navButton = event.target.closest(".nav-item");
+  const gotoButton = event.target.closest("[data-goto]");
 
-  if (nav) openPage(nav.dataset.page);
-  if (goto) openPage(goto.dataset.goto);
+  if (navButton) {
+    openPage(navButton.dataset.page);
+  }
+
+  if (gotoButton) {
+    openPage(gotoButton.dataset.goto);
+  }
 });
 
 window.openPage = openPage;
 
 // =============================================
-// STATUS
+// FORMAT DATA
 // =============================================
 
 function getOrderStatus(order) {
@@ -88,6 +97,19 @@ function getOrderTotal(order) {
   return order.total ?? 0;
 }
 
+function formatDate(value) {
+  if (!value) return "-";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "-";
+
+  return date.toLocaleString("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  });
+}
+
 function statusClass(status) {
   const value = String(status || "").toLowerCase();
 
@@ -106,33 +128,22 @@ function statusClass(status) {
   return "";
 }
 
-function formatDate(value) {
-  if (!value) return "-";
-
-  return new Date(value).toLocaleString("id-ID", {
-    dateStyle: "medium",
-    timeStyle: "short"
-  });
-}
-
 // =============================================
-// AMBIL DATA SUPABASE
+// MEMUAT DATABASE
 // =============================================
 
 async function loadAdminData() {
   if (loading) return;
 
-  if (
-    typeof supabaseClient === "undefined" ||
-    !supabaseClient
-  ) {
-    showAdminError("Koneksi Supabase belum tersedia.");
+  if (!supabaseClient) {
+    showAdminError("Koneksi Supabase tidak tersedia.");
     return;
   }
 
   loading = true;
 
   const refreshButton = document.getElementById("refreshOrders");
+
   if (refreshButton) {
     refreshButton.disabled = true;
     refreshButton.innerHTML =
@@ -167,28 +178,29 @@ async function loadAdminData() {
 
     if (ordersResult.error) {
       throw new Error(
-        "Pesanan: " + ordersResult.error.message
+        "Gagal mengambil pesanan: " +
+        ordersResult.error.message
       );
     }
 
     ordersData = ordersResult.data || [];
 
     if (itemsResult.error) {
-      console.error("Gagal mengambil rincian menu:", itemsResult.error);
+      console.error("Rincian pesanan:", itemsResult.error);
       orderItemsData = [];
     } else {
       orderItemsData = itemsResult.data || [];
     }
 
     if (paymentsResult.error) {
-      console.error("Gagal mengambil pembayaran:", paymentsResult.error);
+      console.error("Data pembayaran:", paymentsResult.error);
       paymentsData = [];
     } else {
       paymentsData = paymentsResult.data || [];
     }
 
     if (tablesResult.error) {
-      console.error("Gagal mengambil meja:", tablesResult.error);
+      console.error("Data meja:", tablesResult.error);
       tablesData = [];
     } else {
       tablesData = tablesResult.data || [];
@@ -200,7 +212,7 @@ async function loadAdminData() {
     renderTables();
 
   } catch (error) {
-    console.error("Admin error:", error);
+    console.error("Admin database error:", error);
     showAdminError(error.message);
 
   } finally {
@@ -215,7 +227,7 @@ async function loadAdminData() {
 }
 
 // =============================================
-// DASHBOARD
+// DASHBOARD STATISTIK
 // =============================================
 
 function renderDashboard() {
@@ -256,18 +268,20 @@ function renderDashboard() {
   document.getElementById("recentOrders").innerHTML =
     recent.length
       ? recent.map(order => `
-        <tr>
-          <td><strong>${escapeHTML(getOrderNumber(order))}</strong></td>
-          <td>${escapeHTML(getCustomerName(order))}</td>
-          <td>${escapeHTML(getTableNumber(order))}</td>
-          <td>${money(getOrderTotal(order))}</td>
-          <td>
-            <span class="status ${statusClass(getOrderStatus(order))}">
-              ${escapeHTML(getOrderStatus(order))}
-            </span>
-          </td>
-        </tr>
-      `).join("")
+          <tr>
+            <td>
+              <strong>${escapeHTML(getOrderNumber(order))}</strong>
+            </td>
+            <td>${escapeHTML(getCustomerName(order))}</td>
+            <td>${escapeHTML(getTableNumber(order))}</td>
+            <td>${money(getOrderTotal(order))}</td>
+            <td>
+              <span class="status ${statusClass(getOrderStatus(order))}">
+                ${escapeHTML(getOrderStatus(order))}
+              </span>
+            </td>
+          </tr>
+        `).join("")
       : `<tr><td colspan="5">Belum ada pesanan masuk.</td></tr>`;
 }
 
@@ -293,18 +307,19 @@ function formatCustomizations(value) {
   }
 
   if (Array.isArray(value)) {
-    return value.length
-      ? value.map(item => {
-          if (typeof item === "object") {
-            return Object.entries(item)
-              .map(([key, val]) =>
-                `${escapeHTML(key)}: ${escapeHTML(val)}`
-              )
-              .join(", ");
-          }
-          return escapeHTML(item);
-        }).join(", ")
-      : "-";
+    if (!value.length) return "-";
+
+    return value.map(item => {
+      if (typeof item === "object" && item !== null) {
+        return Object.entries(item)
+          .map(([key, val]) =>
+            `${escapeHTML(key)}: ${escapeHTML(val)}`
+          )
+          .join(", ");
+      }
+
+      return escapeHTML(item);
+    }).join(", ");
   }
 
   if (typeof value === "object") {
@@ -331,23 +346,28 @@ function showOrderDetail(orderId) {
         <div class="admin-detail-item">
           <div>
             <strong>${escapeHTML(item.product_name || "Menu")}</strong>
+
             <small>
               ${Number(item.quantity) || 0} x ${money(item.price)}
             </small>
+
             <small>
               Pilihan: ${formatCustomizations(item.customizations)}
             </small>
+
             ${item.item_note ? `
-              <small>Catatan: ${escapeHTML(item.item_note)}</small>
+              <small>
+                Catatan: ${escapeHTML(item.item_note)}
+              </small>
             ` : ""}
           </div>
+
           <strong>${money(item.subtotal)}</strong>
         </div>
       `).join("")
     : "<p>Rincian menu belum tersedia.</p>";
 
-  const oldModal = document.getElementById("orderDetailModal");
-  if (oldModal) oldModal.remove();
+  document.getElementById("orderDetailModal")?.remove();
 
   const modal = document.createElement("div");
   modal.id = "orderDetailModal";
@@ -355,43 +375,75 @@ function showOrderDetail(orderId) {
   modal.innerHTML = `
     <div class="admin-modal-backdrop">
       <div class="admin-modal">
+
         <div class="admin-modal-heading">
           <div>
             <h2>Detail Pesanan</h2>
             <p>${escapeHTML(getOrderNumber(order))}</p>
           </div>
+
           <button class="admin-close" id="closeOrderModal">
             &times;
           </button>
         </div>
 
         <div class="admin-detail-info">
-          <p><strong>Pelanggan:</strong> ${escapeHTML(getCustomerName(order))}</p>
-          <p><strong>Meja:</strong> ${escapeHTML(getTableNumber(order))}</p>
-          <p><strong>Area:</strong> ${escapeHTML(order.area || "-")}</p>
-          <p><strong>Waktu:</strong> ${escapeHTML(formatDate(order.created_at))}</p>
-          <p><strong>Status:</strong> ${escapeHTML(getOrderStatus(order))}</p>
-          <p><strong>Catatan:</strong> ${escapeHTML(order.order_note || "-")}</p>
+          <p>
+            <strong>Pelanggan:</strong>
+            ${escapeHTML(getCustomerName(order))}
+          </p>
+
+          <p>
+            <strong>Meja:</strong>
+            ${escapeHTML(getTableNumber(order))}
+          </p>
+
+          <p>
+            <strong>Area:</strong>
+            ${escapeHTML(order.area || "-")}
+          </p>
+
+          <p>
+            <strong>Waktu:</strong>
+            ${escapeHTML(formatDate(order.created_at))}
+          </p>
+
+          <p>
+            <strong>Status:</strong>
+            ${escapeHTML(getOrderStatus(order))}
+          </p>
+
+          <p>
+            <strong>Catatan:</strong>
+            ${escapeHTML(order.order_note || "-")}
+          </p>
         </div>
 
         <h3>Daftar Menu</h3>
-        <div class="admin-detail-items">${itemRows}</div>
+
+        <div class="admin-detail-items">
+          ${itemRows}
+        </div>
 
         <div class="admin-detail-total">
           <span>Total Pembayaran</span>
           <strong>${money(getOrderTotal(order))}</strong>
         </div>
+
       </div>
     </div>
   `;
 
   document.body.appendChild(modal);
 
-  document.getElementById("closeOrderModal").onclick =
-    () => modal.remove();
+  document.getElementById("closeOrderModal").onclick = () => {
+    modal.remove();
+  };
 
   modal.querySelector(".admin-modal-backdrop").onclick = event => {
-    if (event.target === event.currentTarget) modal.remove();
+    if (event.target === event.currentTarget) {
+      modal.remove();
+    }
   };
 }
 
@@ -410,28 +462,41 @@ function renderOrders() {
 
   container.innerHTML = ordersData.map(order => `
     <tr>
-      <td><strong>${escapeHTML(getOrderNumber(order))}</strong></td>
+      <td>
+        <strong>${escapeHTML(getOrderNumber(order))}</strong>
+      </td>
+
       <td>${escapeHTML(getCustomerName(order))}</td>
+
       <td>
         ${escapeHTML(getTableNumber(order))}
         <small style="display:block;color:#8792a3">
           ${escapeHTML(order.area || "")}
         </small>
       </td>
+
       <td>${money(getOrderTotal(order))}</td>
+
       <td>
         <span class="status ${statusClass(getOrderStatus(order))}">
           ${escapeHTML(getOrderStatus(order))}
         </span>
       </td>
+
       <td>
-        <button class="text-button"
-          data-detail="${escapeHTML(order.id)}">
+        <button
+          class="text-button"
+          data-detail="${escapeHTML(order.id)}"
+        >
           Detail
         </button>
-        <select class="admin-status-select"
-          data-order-status="${escapeHTML(order.id)}">
+
+        <select
+          class="admin-status-select"
+          data-order-status="${escapeHTML(order.id)}"
+        >
           <option value="">Ubah Status</option>
+
           ${[
             "Menunggu Konfirmasi",
             "Diproses",
@@ -439,8 +504,10 @@ function renderOrders() {
             "Selesai",
             "Dibatalkan"
           ].map(status => `
-            <option value="${status}"
-              ${getOrderStatus(order) === status ? "selected" : ""}>
+            <option
+              value="${status}"
+              ${getOrderStatus(order) === status ? "selected" : ""}
+            >
               ${status}
             </option>
           `).join("")}
@@ -451,7 +518,7 @@ function renderOrders() {
 }
 
 // =============================================
-// UBAH STATUS PESANAN
+// UPDATE STATUS PESANAN
 // =============================================
 
 async function updateOrderStatus(orderId, newStatus) {
@@ -473,17 +540,23 @@ async function updateOrderStatus(orderId, newStatus) {
 
   if (error) {
     console.error(error);
-    alert("Gagal mengubah status: " + error.message);
+
+    alert(
+      "Gagal mengubah status pesanan: " +
+      error.message
+    );
+
     renderOrders();
     return;
   }
 
   alert("Status pesanan berhasil diperbarui.");
+
   await loadAdminData();
 }
 
 // =============================================
-// PEMBAYARAN
+// DAFTAR PEMBAYARAN
 // =============================================
 
 function renderPayments() {
@@ -511,24 +584,34 @@ function renderPayments() {
     return `
       <tr>
         <td>
-          <strong>${escapeHTML(
-            order ? getOrderNumber(order) : payment.order_id
-          )}</strong>
+          <strong>
+            ${escapeHTML(
+              order ? getOrderNumber(order) : payment.order_id
+            )}
+          </strong>
         </td>
+
         <td>${escapeHTML(payment.payment_method)}</td>
+
         <td>${money(payment.amount)}</td>
+
         <td>
           <span class="status ${statusClass(payment.status)}">
             ${escapeHTML(payment.status || "Menunggu")}
           </span>
         </td>
+
         <td>
           ${paid
             ? '<span class="status success">Terverifikasi</span>'
-            : `<button class="primary-button"
-                data-verify-payment="${escapeHTML(payment.id)}">
+            : `
+              <button
+                class="primary-button"
+                data-verify-payment="${escapeHTML(payment.id)}"
+              >
                 Konfirmasi
-              </button>`
+              </button>
+            `
           }
         </td>
       </tr>
@@ -542,7 +625,7 @@ function renderPayments() {
 
 async function verifyPayment(paymentId) {
   const confirmed = confirm(
-    "Konfirmasi bahwa pembayaran ini sudah diterima?"
+    "Apakah pembayaran ini benar-benar sudah diterima?"
   );
 
   if (!confirmed) return;
@@ -557,16 +640,22 @@ async function verifyPayment(paymentId) {
 
   if (error) {
     console.error(error);
-    alert("Gagal memverifikasi pembayaran: " + error.message);
+
+    alert(
+      "Gagal memverifikasi pembayaran: " +
+      error.message
+    );
+
     return;
   }
 
   alert("Pembayaran berhasil diverifikasi.");
+
   await loadAdminData();
 }
 
 // =============================================
-// DATA MEJA
+// DAFTAR MEJA
 // =============================================
 
 function renderTables() {
@@ -587,11 +676,16 @@ function renderTables() {
             <th>Status</th>
           </tr>
         </thead>
+
         <tbody>
           ${tablesData.map(table => `
             <tr>
-              <td><strong>${escapeHTML(table.table_number)}</strong></td>
+              <td>
+                <strong>${escapeHTML(table.table_number)}</strong>
+              </td>
+
               <td>${escapeHTML(table.area)}</td>
+
               <td>
                 <span class="status ${statusClass(table.status)}">
                   ${escapeHTML(table.status || "Tersedia")}
@@ -606,7 +700,7 @@ function renderTables() {
 }
 
 // =============================================
-// EVENT AKSI TABEL
+// EVENT DETAIL DAN PEMBAYARAN
 // =============================================
 
 document.addEventListener("click", event => {
@@ -622,6 +716,10 @@ document.addEventListener("click", event => {
   }
 });
 
+// =============================================
+// EVENT UBAH STATUS
+// =============================================
+
 document.addEventListener("change", event => {
   const statusSelect = event.target.closest("[data-order-status]");
 
@@ -634,21 +732,25 @@ document.addEventListener("change", event => {
 });
 
 // =============================================
-// ERROR
+// TAMPILKAN ERROR
 // =============================================
 
 function showAdminError(message) {
   document.getElementById("recentOrders").innerHTML = `
-    <tr><td colspan="5">${escapeHTML(message)}</td></tr>
+    <tr>
+      <td colspan="5">${escapeHTML(message)}</td>
+    </tr>
   `;
 
   document.getElementById("allOrders").innerHTML = `
-    <tr><td colspan="6">${escapeHTML(message)}</td></tr>
+    <tr>
+      <td colspan="6">${escapeHTML(message)}</td>
+    </tr>
   `;
 }
 
 // =============================================
-// REFRESH
+// REFRESH MANUAL
 // =============================================
 
 document.getElementById("refreshOrders").addEventListener(
@@ -657,7 +759,7 @@ document.getElementById("refreshOrders").addEventListener(
 );
 
 // =============================================
-// STYLE TAMBAHAN MODAL
+// STYLE MODAL DETAIL
 // =============================================
 
 const adminStyle = document.createElement("style");
@@ -781,14 +883,21 @@ adminStyle.textContent = `
 document.head.appendChild(adminStyle);
 
 // =============================================
-// AUTO REFRESH
+// MULAI SETELAH LOGIN TERVERIFIKASI
 // =============================================
 
-loadAdminData();
+if (window.adminAuthReady) {
+  window.adminAuthReady.then(isAdmin => {
+    if (!isAdmin) return;
 
-// Perbarui data setiap 15 detik.
-setInterval(() => {
-  loadAdminData();
-}, 15000);
+    loadAdminData();
 
-console.log("PASEBANAN Admin Dashboard siap!");
+    refreshTimer = setInterval(() => {
+      loadAdminData();
+    }, 15000);
+
+    console.log("PASEBANAN Admin Dashboard siap!");
+  });
+} else {
+  console.error("Sistem autentikasi admin belum dimuat.");
+}
