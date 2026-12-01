@@ -1,0 +1,165 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard | PASEBANAN</title>
+  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./supabase.js"></script>
+  <script src="./admin.js" defer></script>
+</head>
+<body>
+
+  <aside class="sidebar">
+    <div class="brand">
+      <span>PASEBANAN</span>
+      <small>COFFEE & SOCIAL SPACE</small>
+    </div>
+
+    <p class="nav-label">MENU UTAMA</p>
+    <button class="nav-item active" data-page="dashboard">
+      <i class="fa-solid fa-chart-pie"></i> Dashboard
+    </button>
+    <button class="nav-item" data-page="orders">
+      <i class="fa-solid fa-receipt"></i> Pesanan
+      <span id="orderBadge">0</span>
+    </button>
+    <button class="nav-item" data-page="payments">
+      <i class="fa-solid fa-wallet"></i> Pembayaran
+    </button>
+    <button class="nav-item" data-page="menus">
+      <i class="fa-solid fa-utensils"></i> Menu
+    </button>
+    <button class="nav-item" data-page="tables">
+      <i class="fa-solid fa-chair"></i> Meja
+    </button>
+
+    <div class="sidebar-bottom">
+      <span>ADMIN PANEL</span>
+      <small>PASEBANAN Management System</small>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="pageTitle">Dashboard</h1>
+        <p>Selamat datang di panel pengelolaan PASEBANAN.</p>
+      </div>
+      <div class="admin-profile">
+        <div class="admin-avatar"><i class="fa-solid fa-user"></i></div>
+        <div>
+          <strong>Administrator</strong>
+          <small>Admin</small>
+        </div>
+      </div>
+    </header>
+
+    <section id="dashboard" class="page active">
+      <div class="welcome">
+        <div>
+          <span>OVERVIEW</span>
+          <h2>Kelola operasional kafe dengan mudah.</h2>
+          <p>Pantau pesanan, pembayaran, dan aktivitas PASEBANAN.</p>
+        </div>
+        <i class="fa-solid fa-mug-hot"></i>
+      </div>
+
+      <div class="stats">
+        <article class="stat-card">
+          <div><span>Total Pesanan</span><i class="fa-solid fa-receipt"></i></div>
+          <strong id="totalOrders">0</strong>
+          <small>Seluruh pesanan</small>
+        </article>
+        <article class="stat-card">
+          <div><span>Menunggu</span><i class="fa-solid fa-clock"></i></div>
+          <strong id="pendingOrders">0</strong>
+          <small>Perlu diproses</small>
+        </article>
+        <article class="stat-card">
+          <div><span>Pembayaran</span><i class="fa-solid fa-wallet"></i></div>
+          <strong id="totalPayments">0</strong>
+          <small>Transaksi tercatat</small>
+        </article>
+        <article class="stat-card">
+          <div><span>Meja Tersedia</span><i class="fa-solid fa-chair"></i></div>
+          <strong id="availableTables">0</strong>
+          <small>Meja siap digunakan</small>
+        </article>
+      </div>
+
+      <div class="panel-card">
+        <div class="section-heading">
+          <div><h3>Pesanan Terbaru</h3><p>Daftar pesanan pelanggan</p></div>
+          <button class="text-button" data-goto="orders">Lihat Semua</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Nomor</th><th>Pelanggan</th><th>Meja</th><th>Total</th><th>Status</th></tr>
+            </thead>
+            <tbody id="recentOrders">
+              <tr><td colspan="5">Memuat data pesanan...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="orders" class="page">
+      <div class="panel-card">
+        <div class="section-heading">
+          <div><h3>Manajemen Pesanan</h3><p>Pantau dan kelola pesanan pelanggan.</p></div>
+          <button class="primary-button" id="refreshOrders"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Nomor</th><th>Pelanggan</th><th>Meja</th><th>Total</th><th>Status</th><th>Aksi</th></tr>
+            </thead>
+            <tbody id="allOrders">
+              <tr><td colspan="6">Memuat pesanan...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="payments" class="page">
+      <div class="panel-card">
+        <div class="section-heading">
+          <div><h3>Manajemen Pembayaran</h3><p>Periksa dan verifikasi pembayaran pelanggan.</p></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Pesanan</th><th>Metode</th><th>Nominal</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody id="allPayments">
+              <tr><td colspan="5">Memuat pembayaran...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="menus" class="page">
+      <div class="panel-card">
+        <h3>Manajemen Menu</h3>
+        <p>Pengelolaan menu akan diintegrasikan dengan tabel menu_items.</p>
+        <div id="menuManagement">Menunggu integrasi database...</div>
+      </div>
+    </section>
+
+    <section id="tables" class="page">
+      <div class="panel-card">
+        <h3>Manajemen Meja</h3>
+        <p>Pantau status meja PASEBANAN.</p>
+        <div id="tableManagement">Memuat data meja...</div>
+      </div>
+    </section>
+
+  </main>
+</body>
+</html>
