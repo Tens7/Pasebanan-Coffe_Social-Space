@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pasebanan Coffee & Social Space — Pesan Online</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+
+  <!-- =========================================
+       NAVBAR
+  ========================================== -->
+  <header class="navbar">
+
+    <a href="#" class="brand">
+      <span class="brand-mark">
+        <i class="fa-solid fa-mug-hot"></i>
+      </span>
+      <span>PASEBANAN<span class="brand-dot">.</span></span>
+    </a>
+
+    <div class="nav-center">
+      <a href="#menu" class="nav-link active" data-category="All Menu">
+        MENU
+      </a>
+
+      <a href="#menu" class="nav-link" data-category="Best Seller">
+        PALING LARIS
+      </a>
+
+      <a href="#menu" class="nav-link" data-category="Promo">
+        PROMO - DISKON
+      </a>
+    </div>
+
+    <div class="nav-actions">
+
+      <button class="icon-btn" id="themeToggle" aria-label="Ganti tema">
+        <i class="fa-solid fa-moon"></i>
+      </button>
+
+      <button class="cart-trigger" id="cartToggle">
+        <i class="fa-solid fa-bag-shopping"></i>
+        <span class="cart-label">KERANJANG</span>
+        <span class="cart-count" id="cartCount">0</span>
+      </button>
+
+    </div>
+  </header>
+
+
+  <!-- =========================================
+       MAIN CONTENT
+  ========================================== -->
+  <main class="container">
+
+
+    <!-- =======================================
+         HERO
+    ======================================== -->
+    <section class="hero">
+
+      <div class="hero-content">
+
+        <span class="eyebrow">
+          <i class="fa-solid fa-face-smile"></i>
+          TEGUK • SENYUM • ULANGI
+        </span>
+
+        <h1>
+          SATU TEGUK,<br>
+          SEJUTA <span>CERITA</span>
+        </h1>
+
+        <p>
+          Setiap tetesnya adalah informasi rasa yang ingin kami bagikan<br>
+          Dengan rasa cinta dan sayang dari kelompok SI [Fundamen Informatika] 🫰🏼
+        </p>
+
+        <a href="#menu" class="hero-button">
+          LIHAT MENU
+          <i class="fa-solid fa-arrow-right"></i>
+        </a>
+
+      </div>
+
+      <div class="hero-visual">
+
+        <img
+          src="https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=1000&q=85"
+          alt="Kopi dan kafe"
+        >
+
+        <div class="hero-tag">
+          <span>DIBUAT SEGAR</span>
+          <strong>SETIAP HARI</strong>
+        </div>
+
+      </div>
+
+    </section>
+
+
+    <!-- =======================================
+         PEMILIH MEJA
+    ======================================== -->
+    <section class="table-picker">
+
+      <div class="picker-heading">
+
+        <span class="eyebrow">PILIH MEJA MAKAN</span>
+
+        <h2>PILIH SPOT TERBAIKMU</h2>
+
+        <p>
+          SILAHKAN PILIH AREA TERLEBIH DAHULU
+          SEBELUM MEMILIH MEJA:
+        </p>
+
+      </div>
+
+
+      <!-- TAB AREA -->
+      <div class="area-tabs">
+
+        <button class="area-btn active" data-area="Indoor1">
+          <i class="fa-solid"></i>
+          INDOOR NON-SMOKING
+        </button>
+
+        <button class="area-btn" data-area="Indoor2">
+          <i class="fa-solid"></i>
+          INDOOR SMOKING
+        </button>
+
+        <button class="area-btn" data-area="Outdoor">
+          <i class="fa-solid"></i>
+          OUTDOOR SMOKING
+        </button>
+
+      </div>
+
+
+      <!-- DENAH MEJA -->
+      <div class="floor-plan">
+
+        <!-- Nama area yang sedang dipilih -->
+        <div class="floor-label">
+          <i class="fa-solid fa-location-dot"></i>
+          <span id="areaLabel">INDOOR NON-SMOKING</span>
+        </div>
+
+
+        <!-- Judul denah -->
+        <div class="floor-divider">
+          <span id="areaTitle">AREA INDOOR NON-SMOKING</span>
+        </div>
+
+
+        <!-- Indikator smoking/non-smoking
+             Posisi berada di dalam denah, tepat di atas meja.
+             Ikon dan tulisan berubah melalui JavaScript.
+        -->
+        <div class="smoking-info non-smoking" id="smokingInfo">
+
+          <i class="fa-solid fa-ban-smoking" id="smokingIcon"></i>
+
+          <span id="smokingText">
+            NON-SMOKING AREA
+          </span>
+
+        </div>
+
+
+        <!-- Daftar meja otomatis melalui JavaScript -->
+        <div class="table-grid" id="tableGrid"></div>
+
+
+        <!-- KETERANGAN STATUS MEJA -->
+        <div class="table-legend">
+
+          <span>
+            <i class="legend-dot available"></i>
+            TERSEDIA
+          </span>
+
+          <span>
+            <i class="legend-dot selected"></i>
+            TERPILIH
+          </span>
+
+          <span>
+            <i class="legend-dot occupied"></i>
+            TERISI
+          </span>
+
+        </div>
+
+      </div>
+
+
+      <!-- KONFIRMASI MEJA -->
+      <div class="picker-bottom">
+
+        <div>
+          <small>PILIHAN ANDA</small>
+          <strong id="selectedTableText">
+            BELUM ADA MEJA YANG DIPILIH
+          </strong>
+        </div>
+
+        <button id="confirmTableBtn" disabled>
+          Konfirmasi Meja
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+
+      </div>
+
+    </section>
+
+
+    <!-- =======================================
+         INFO MEJA TERPILIH
+    ======================================== -->
+    <section class="table-banner">
+
+      <div class="table-info">
+
+        <i class="fa-solid fa-location-dot"></i>
+
+        <div>
+          <strong id="tableLabel">PILIH AREA & MEJA</strong>
+
+          <small>
+            Pesanan akan diantar ke meja yang anda pilih, jadi jangan berpindah-pindah
+            tempat setelah melakukan pembayaran atau segera konfirmasi ke kasir jika ingin berpindah meja.
+          </small>
+        </div>
+
+      </div>
+
+      <button class="change-table-btn" id="changeTableBtn">
+        <i class="fa-solid fa-pen"></i>
+        GANTI MEJA
+      </button>
+
+    </section>
+
+
+    <!-- =======================================
+         MENU
+    ======================================== -->
+    <section class="menu-section" id="menu">
+
+      <!-- JUDUL MENU -->
+      <div class="section-heading">
+
+        <div>
+          <span class="eyebrow">JELAJAH RASA</span>
+
+          <h2>MENU PASEBANAN</h2>
+
+          <p>
+            Temukan rasa otentik yang akan membawa Anda
+            pada petualangan rasa yang tak terlupakan.
+          </p>
+        </div>
+
+      </div>
+
+
+      <!-- KATEGORI MENU -->
+      <div class="categories" id="categories">
+
+        <button class="category-btn active" data-category="All Menu">
+          SEMUA MENU
+        </button>
+
+        <button class="category-btn" data-category="Best Seller">
+          PALING LARIS
+        </button>
+
+        <button class="category-btn" data-category="Promo">
+          PROMO - DISKON
+        </button>
+
+        <button class="category-btn" data-category="Coffee">
+          KOPI
+        </button>
+
+        <button class="category-btn" data-category="Non-Coffee">
+          NON KOPI
+        </button>
+
+        <button class="category-btn" data-category="Tea">
+          TEH
+        </button>
+
+        <button class="category-btn" data-category="Refreshing Drinks">
+          MINUMAN SEGAR
+        </button>
+
+        <button class="category-btn" data-category="Main Course">
+          MENU UTAMA
+        </button>
+
+        <button class="category-btn" data-category="Snack">
+          CAMILAN
+        </button>
+
+        <button class="category-btn" data-category="Dessert">
+          PENCUCI MULUT
+        </button>
+
+      </div>
+
+
+      <!-- SEARCH & FILTER -->
+      <div class="toolbar">
+
+        <div class="search-box">
+
+          <i class="fa-solid fa-search"></i>
+
+          <input
+            type="text"
+            id="searchInput"
+            placeholder="Cari kopi, makanan, dll..."
+          />
+
+          <button id="clearSearch" class="clear-search" hidden>
+            &times;
+          </button>
+
+        </div>
+
+
+        <div class="toolbar-actions">
+
+          <!-- FILTER HARGA -->
+          <select id="priceFilter" class="toolbar-select">
+
+            <option value="all">SEMUA HARGA</option>
+
+            <option value="under25">
+              DIBAWAH HARGA Rp25.000
+            </option>
+
+            <option value="25to50">
+              HARGA Rp25.000 – Rp50.000
+            </option>
+
+            <option value="above50">
+              DIATAS HARGA Rp50.000
+            </option>
+
+          </select>
+
+
+          <!-- SORT MENU -->
+          <select id="sortSelect" class="toolbar-select">
+
+            <option value="recommended">
+              Rekomendasi
+            </option>
+
+            <option value="price-low">
+              Harga: Termurah ke Termahal
+            </option>
+
+            <option value="price-high">
+              Harga: Termahal ke Termurah
+            </option>
+
+            <option value="rating">
+              Rating Tertinggi
+            </option>
+
+            <option value="popular">
+              Paling Populer
+            </option>
+
+          </select>
+
+        </div>
+
+      </div>
+
+
+      <!-- GRID PRODUK -->
+      <div class="product-grid" id="productGrid"></div>
+
+
+      <!-- MENU KOSONG -->
+      <div class="empty-state" id="emptyState" hidden>
+
+        <i class="fa-solid fa-mug-saucer"></i>
+
+        <h3>MENU TIDAK DITEMUKAN</h3>
+
+        <p>
+          Coba kata kunci atau kategori lain.
+        </p>
+
+      </div>
+
+    </section>
+
+  </main>
+
+
+  <!-- =========================================
+       OVERLAY
+  ========================================== -->
+  <div class="overlay" id="overlay"></div>
+
+
+  <!-- =========================================
+       CART DRAWER
+  ========================================== -->
+  <aside class="cart-drawer" id="cartDrawer">
+
+    <div class="drawer-header">
+
+      <div>
+        <span class="eyebrow">PILIHAN KAMU</span>
+
+        <h2>
+          JUMLAH PESANAN:
+          <span id="drawerCount">(0)</span>
+        </h2>
+      </div>
+
+      <button class="icon-btn close-btn" id="closeCart">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+    </div>
+
+
+    <!-- ITEM KERANJANG -->
+    <div class="cart-items" id="cartItems">
+
+      <div class="cart-empty">
+        <i class="fa-solid fa-bag-shopping"></i>
+
+        <p>Yah, keranjang kamu kosong</p>
+
+        <small>
+          Tambahkan item ke keranjang terlebih dahulu.
+        </small>
+      </div>
+
+    </div>
+
+
+    <!-- FOOTER KERANJANG -->
+    <div class="cart-footer">
+
+      <div class="subtotal-row">
+        <span>Subtotal</span>
+        <strong id="subtotal">Rp0</strong>
+      </div>
+
+      <div class="subtotal-row">
+        <span>Layanan</span>
+        <strong>Rp0</strong>
+      </div>
+
+      <div class="total-row">
+        <span>Total</span>
+        <strong id="cartTotal">Rp0</strong>
+      </div>
+
+      <button class="checkout-btn" id="checkoutBtn" disabled>
+        Lanjut ke pembayaran
+        <i class="fa-solid fa-arrow-right"></i>
+      </button>
+
+      <p class="secure-note">
+        <i class="fa-solid fa-shield-halved"></i>
+        Pemesanan aman & praktis
+      </p>
+
+    </div>
+
+  </aside>
+
+
+  <!-- =========================================
+       MODAL PRODUK
+  ========================================== -->
+  <div class="modal-overlay" id="productModal">
+
+    <div class="product-modal">
+
+      <button class="icon-btn modal-close" id="closeProductModal">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+
+      <!-- GAMBAR PRODUK -->
+      <div class="modal-product-image">
+        <img id="modalImage" src="" alt="Produk">
+      </div>
+
+
+      <!-- DETAIL PRODUK -->
+      <div class="modal-product-content">
+
+        <span class="eyebrow" id="modalCategory">
+          KATEGORI
+        </span>
+
+        <h2 id="modalName">Nama Produk</h2>
+
+        <p id="modalDescription">
+          Deskripsi produk.
+        </p>
+
+
+        <!-- UKURAN -->
+        <div class="custom-option">
+          <label>Ukuran</label>
+
+          <div class="option-buttons" id="sizeOptions">
+
+            <button class="option-btn selected" data-size="Regular" data-extra="0">
+              Reguler
+            </button>
+
+            <button class="option-btn" data-size="Large" data-extra="5000">
+              Besar +Rp5.000
+            </button>
+
+          </div>
+        </div>
+
+
+        <!-- LEVEL GULA -->
+        <div class="custom-option">
+          <label>Tingkat Gula</label>
+
+          <div class="option-buttons" id="sugarOptions">
+
+            <button class="option-btn" data-sugar="0%">
+              0%
+            </button>
+
+            <button class="option-btn" data-sugar="25%">
+              25%
+            </button>
+
+            <button class="option-btn selected" data-sugar="50%">
+              50%
+            </button>
+
+            <button class="option-btn" data-sugar="75%">
+              75%
+            </button>
+
+            <button class="option-btn" data-sugar="100%">
+              100%
+            </button>
+
+          </div>
+        </div>
+
+
+        <!-- LEVEL ES -->
+        <div class="custom-option">
+          <label>Tingkat Es</label>
+
+          <div class="option-buttons" id="iceOptions">
+
+            <button class="option-btn" data-ice="No Ice">
+              Tanpa Es
+            </button>
+
+            <button class="option-btn" data-ice="Less Ice">
+              Sedikit
+            </button>
+
+            <button class="option-btn selected" data-ice="Normal">
+              Normal
+            </button>
+
+            <button class="option-btn" data-ice="Extra Ice">
+              Banyak
+            </button>
+
+          </div>
+        </div>
+
+
+        <!-- TOPPING -->
+        <div class="custom-option">
+          <label>Topping Tambahan</label>
+
+          <div class="topping-list" id="toppingOptions">
+
+            <label class="topping-item">
+              <span>
+                Tambahan Shot
+                <small>+Rp7.000</small>
+              </span>
+
+              <input type="checkbox" value="Extra Shot" data-extra="7000">
+            </label>
+
+            <label class="topping-item">
+              <span>
+                Krim Kocok
+                <small>+Rp4.000</small>
+              </span>
+
+              <input type="checkbox" value="Whipped Cream" data-extra="4000">
+            </label>
+
+            <label class="topping-item">
+              <span>
+                Saus Karamel
+                <small>+Rp3.000</small>
+              </span>
+
+              <input type="checkbox" value="Caramel Sauce" data-extra="3000">
+            </label>
+
+          </div>
+        </div>
+
+
+        <!-- CATATAN PRODUK -->
+        <div class="custom-option">
+          <label>Catatan (opsional)</label>
+
+          <textarea
+            id="productNotes"
+            placeholder="Kurang manis, tanpa sedotan, dll."
+          ></textarea>
+        </div>
+
+
+        <!-- TOMBOL TAMBAH -->
+        <div class="modal-bottom">
+
+          <div class="quantity-control">
+            <button id="modalMinus">−</button>
+            <span id="modalQuantity">1</span>
+            <button id="modalPlus">+</button>
+          </div>
+
+          <button class="add-modal-btn" id="addToCartBtn">
+            Tambah ke Keranjang ·
+            <span id="modalPrice">Rp0</span>
+          </button>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+  <!-- =========================================
+       MODAL CHECKOUT / PEMBAYARAN
+  ========================================== -->
+  <div class="modal-overlay" id="checkoutModal">
+
+    <div class="checkout-modal">
+
+      <button class="icon-btn modal-close" id="closeCheckout">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <span class="eyebrow">HAMPIR SELESAI</span>
+
+      <h2>Pembayaran</h2>
+
+
+      <!-- RINGKASAN PESANAN -->
+      <div class="checkout-summary" id="checkoutSummary"></div>
+
+
+      <!-- FORM CHECKOUT -->
+      <form id="checkoutForm">
+
+        <label for="customerName">
+          Nama Kamu
+        </label>
+
+        <input
+          id="customerName"
+          type="text"
+          placeholder="Masukkan nama kamu"
+          required
+        />
+
+
+        <label for="orderNote">
+          Catatan Pesanan
+        </label>
+
+        <textarea
+          id="orderNote"
+          placeholder="Ada yang perlu kami ketahui?"
+        ></textarea>
+
+
+        <!-- METODE PEMBAYARAN -->
+        <label>Metode Pembayaran</label>
+
+        <div class="payment-options">
+
+          <label class="payment-option">
+            <input type="radio" name="payment" value="cash" checked>
+
+            <span>
+              <i class="fa-solid fa-money-bill-wave"></i>
+              Tunai
+            </span>
+          </label>
+
+          <label class="payment-option">
+            <input type="radio" name="payment" value="cashless">
+
+            <span>
+              <i class="fa-solid fa-qrcode"></i>
+              QRIS
+            </span>
+          </label>
+
+        </div>
+
+        <!-- QRIS PAYMENT DETAIL -->
+<div id="qrisPaymentDetails" class="qris-payment-details hidden">
+
+  <div class="qris-header">
+    <i class="fa-solid fa-shield-halved"></i>
+    <span>Pembayaran QRIS</span>
+  </div>
+
+  <p class="qris-instruction">
+    Scan QR di bawah menggunakan aplikasi mobile banking
+    atau e-wallet yang mendukung QRIS.
+  </p>
+
+  <div class="qris-image-wrapper">
+    <img
+    src="./images/qris-pasebanan.jpeg"
+    alt="QRIS PEMBAYARAN PASEBANAN"
+    class="qris-image"
+    />
+  </div>
+
+  <div class="qris-total-box">
+    <span>Total yang harus dibayar</span>
+
+    <strong id="qrisTotalAmount">Rp0</strong>
+
+    <button type="button" id="copyQrisAmount" class="copy-amount-btn">
+      <i class="fa-regular fa-copy"></i>
+      Salin nominal
+    </button>
+  </div>
+
+  <div class="qris-notice">
+    <i class="fa-solid fa-circle-info"></i>
+    <span>
+      Pastikan nominal pembayaran sesuai dengan total pesanan
+      sebelum menyelesaikan pembayaran.
+    </span>
+  </div>
+
+</div>
+
+
+<button class="checkout-btn" type="submit" id="submitPaymentBtn">
+  Pesan Sekarang
+  <i class="fa-solid fa-arrow-right"></i>
+</button>
+
+      </form>
+
+    </div>
+
+  </div>
+
+
+  <!-- =========================================
+       MODAL PESANAN BERHASIL
+  ========================================== -->
+  <div class="modal-overlay" id="successModal">
+
+    <div class="success-modal">
+
+      <div class="success-icon">
+        <i class="fa-solid fa-check"></i>
+      </div>
+
+      <span class="eyebrow">PESANAN DITERIMA</span>
+
+      <h2>Terima kasih!</h2>
+
+      <p>Pesananmu berhasil dibuat.</p>
+
+      <div class="order-number" id="orderNumber"></div>
+
+      <p class="order-status">
+        Status:
+        <strong id="orderStatusText">Pesanan Diterima</strong>
+      </p>
+
+      <button class="checkout-btn" id="finishOrder">
+        Lanjut melihat menu
+      </button>
+
+    </div>
+
+  </div>
+
+
+  <!-- =========================================
+       TOAST NOTIFICATION
+  ========================================== -->
+  <div class="toast" id="toast">
+    <i class="fa-solid fa-check-circle"></i>
+    <span>Ditambahkan ke keranjang</span>
+  </div>
+
+
+  <!-- =========================================
+       FOOTER
+  ========================================== -->
+  <footer class="footer">
+
+    <div class="footer-brand">
+      PASEBANAN COFFEE & SOCIAL SPACE
+    </div>
+
+    <p>Satu Teguk, Sejuta Cerita</p>
+
+    <small>
+      KELOMPOK SISTEM INFORMASI [FUNDAMEN INFORMATIKA]
+      · WEBSITE DEMO © 2026
+    </small>
+
+  </footer>
+
+
+  <!-- JAVASCRIPT -->
+  <script src="script.js"></script>
+
+</body>
+</html>
