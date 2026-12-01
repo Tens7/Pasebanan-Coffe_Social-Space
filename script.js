@@ -103,10 +103,7 @@ function drinkOptions(temperatures = ["Hot", "Ice"], sugar = true, ice = true) {
 // MENU UTAMA
 // =============================================
 
-// NASI GORENG
-addMenu("Main Course", "Nasi Goreng", [
-  "Nasi Goreng"
-], PRICE.utama, [
+addMenu("Main Course", "Nasi Goreng", ["Nasi Goreng"], PRICE.utama, [
   {
     name: "Jenis Nasi Goreng",
     type: "select",
@@ -126,10 +123,7 @@ addMenu("Main Course", "Nasi Goreng", [
   }
 ]);
 
-// BAKMIE
-addMenu("Main Course", "Bakmie", [
-  "Bakmie"
-], PRICE.utama, [
+addMenu("Main Course", "Bakmie", ["Bakmie"], PRICE.utama, [
   {
     name: "Jenis Bakmie",
     type: "select",
@@ -149,10 +143,7 @@ addMenu("Main Course", "Bakmie", [
   }
 ]);
 
-// MIE AYAM
-addMenu("Main Course", "Mie Ayam", [
-  "Mie Ayam"
-], PRICE.utama, [
+addMenu("Main Course", "Mie Ayam", ["Mie Ayam"], PRICE.utama, [
   {
     name: "Jenis Mie Ayam",
     type: "select",
@@ -167,10 +158,7 @@ addMenu("Main Course", "Mie Ayam", [
   }
 ]);
 
-// BAKSO
-addMenu("Main Course", "Bakso", [
-  "Bakso"
-], PRICE.utama, [
+addMenu("Main Course", "Bakso", ["Bakso"], PRICE.utama, [
   {
     name: "Jenis Bakso",
     type: "select",
@@ -186,7 +174,6 @@ addMenu("Main Course", "Bakso", [
   }
 ]);
 
-// RICE BOWL
 addMenu("Main Course", "Rice Bowl", [
   "Chicken Katsu",
   "Saikoro Teriyaki",
@@ -210,9 +197,7 @@ addMenu("Main Course", "Rice Bowl", [
 // SNACK
 // =============================================
 
-addMenu("Snack", "Chicken Wings", [
-  "Chicken Wings"
-], PRICE.snack, [
+addMenu("Snack", "Chicken Wings", ["Chicken Wings"], PRICE.snack, [
   {
     name: "Pilihan Saus",
     type: "select",
@@ -221,9 +206,7 @@ addMenu("Snack", "Chicken Wings", [
   }
 ]);
 
-addMenu("Snack", "Mix Platter", [
-  "Mix Platter"
-], PRICE.snack, [
+addMenu("Snack", "Mix Platter", ["Mix Platter"], PRICE.snack, [
   {
     name: "Ukuran",
     type: "select",
@@ -239,9 +222,7 @@ addMenu("Snack", "Toast", [
   "Toast Beef Cheese Grilled"
 ], PRICE.snack);
 
-addMenu("Snack", "Tahu", [
-  "Tahu Cabe Garam"
-], PRICE.snack, [
+addMenu("Snack", "Tahu", ["Tahu Cabe Garam"], PRICE.snack, [
   {
     name: "Level Pedas",
     type: "select",
@@ -277,9 +258,7 @@ addMenu("Dessert", "Sliced Cakes", [
   "Red Velvet Cake"
 ], PRICE.dessert);
 
-addMenu("Dessert", "Dessert", [
-  "Mango Sticky Rice"
-], PRICE.dessert);
+addMenu("Dessert", "Dessert", ["Mango Sticky Rice"], PRICE.dessert);
 
 addMenu("Dessert", "Gelato", [
   "Gelato Vanilla",
@@ -292,72 +271,47 @@ addMenu("Dessert", "Gelato", [
 // COFFEE
 // =============================================
 
-// BLACK COFFEE
 addMenu("Coffee", "Black Coffee", [
   "Espresso",
   "Americano",
   "Long Black",
   "Americano on the Rock"
-], PRICE.coffee, drinkOptions(
-  ["Hot", "Ice"],
-  false,
-  true
-));
+], PRICE.coffee, drinkOptions(["Hot", "Ice"], false, true));
 
-// WHITE COFFEE
 addMenu("Coffee", "White Coffee", [
   "Cappuccino",
   "Caffe Latte",
   "Flat White",
   "Piccolo",
   "Macchiato"
-], PRICE.coffee, drinkOptions(
-  ["Hot", "Ice"],
-  true,
-  true
-));
+], PRICE.coffee, drinkOptions(["Hot", "Ice"], true, true));
 
-// SWEET CLASSIC
 addMenu("Coffee", "Sweet Classic", [
   "Cafe Mocha",
   "Caramel Macchiato",
   "Vanilla Latte"
-], PRICE.coffee, drinkOptions(
-  ["Hot", "Ice"],
-  true,
-  true
-));
+], PRICE.coffee, drinkOptions(["Hot", "Ice"], true, true));
 
-// SIGNATURE COFFEE
 addMenu("Coffee", "Signature Coffee", [
   "Kopi Susu Gula Aren",
   "Kopi Susu Pandan",
   "Butterscotch",
   "Hazelnut",
   "Salted Caramel"
-], PRICE.coffee, drinkOptions(
-  ["Hot", "Ice"],
-  true,
-  true
-));
+], PRICE.coffee, drinkOptions(["Hot", "Ice"], true, true));
 
 // =============================================
 // NON-COFFEE
 // =============================================
 
-addMenu("Non-Coffee", "Avocado", [
-  "Avocado Juice"
-], PRICE.nonCoffee, drinkOptions(
-  ["Ice"],
-  false,
-  true
-));
+addMenu("Non-Coffee", "Avocado", ["Avocado Juice"], PRICE.nonCoffee,
+  drinkOptions(["Ice"], false, true)
+);
 
 // =============================================
 // TEA
 // =============================================
 
-// FLAVORED TEA
 addMenu("Tea", "Flavored Tea", [
   "Lychee Tea",
   "Peach Tea",
@@ -365,13 +319,8 @@ addMenu("Tea", "Flavored Tea", [
   "Strawberry Tea",
   "Mango Tea",
   "Passion Fruit Tea"
-], PRICE.tea, drinkOptions(
-  ["Ice"],
-  true,
-  true
-));
+], PRICE.tea, drinkOptions(["Ice"], true, true));
 
-// ARTISAN TEA
 addMenu("Tea", "Artisan Tea", [
   "Earl Grey",
   "English Breakfast",
@@ -379,55 +328,35 @@ addMenu("Tea", "Artisan Tea", [
   "Peppermint",
   "Jasmine Green Tea",
   "Oolong Tea"
-], PRICE.tea, drinkOptions(
-  ["Hot", "Ice"],
-  false,
-  true
-));
+], PRICE.tea, drinkOptions(["Hot", "Ice"], false, true));
 
-// MILK TEA
 addMenu("Tea", "Milk Tea", [
   "Thai Tea",
   "Teh Tarik",
   "Brown Sugar Milk Tea",
   "Earl Grey Milk Tea",
   "Matcha Milk Tea"
-], PRICE.tea, drinkOptions(
-  ["Hot", "Ice"],
-  true,
-  true
-));
+], PRICE.tea, drinkOptions(["Hot", "Ice"], true, true));
 
 // =============================================
 // MINUMAN SEGAR
 // =============================================
 
-// YAKULT
 addMenu("Refreshing Drinks", "Yakult Series", [
   "Lychee Yakult",
   "Strawberry Yakult",
   "Mango Yakult",
   "Orange Yakult"
-], PRICE.fresh, drinkOptions(
-  ["Ice"],
-  false,
-  true
-));
+], PRICE.fresh, drinkOptions(["Ice"], false, true));
 
-// SODA & MOCKTAIL
 addMenu("Refreshing Drinks", "Soda & Mocktail", [
   "Virgin Mojito",
   "Blue Ocean Soda",
   "Sunset Mocktail",
   "Melon Squash",
   "Cucumber Lime Soda"
-], PRICE.fresh, drinkOptions(
-  ["Ice"],
-  false,
-  true
-));
+], PRICE.fresh, drinkOptions(["Ice"], false, true));
 
-// JUICE & SMOOTHIE
 addMenu("Refreshing Drinks", "Juice & Smoothie", [
   "Mango Juice",
   "Strawberry Smoothie",
@@ -442,7 +371,7 @@ addMenu("Refreshing Drinks", "Juice & Smoothie", [
 ]);
 
 // =============================================
-// PROMO
+// PROMO & BEST SELLER
 // =============================================
 
 function setPromo(name, promoPrice) {
@@ -459,7 +388,6 @@ setPromo("Kopi Susu Gula Aren", 20000);
 setPromo("Burnt Cheesecake", 20000);
 setPromo("Chicken Wings", 18000);
 
-// BEST SELLER
 ["Nasi Goreng", "Bakmie", "Chicken Katsu", "Cappuccino", "Thai Tea"]
 .forEach(name => {
   const product = products.find(p => p.name === name);
@@ -551,6 +479,19 @@ function escapeHTML(value) {
   })[char]);
 }
 
+// Membuat UUID untuk primary key orders
+function createUUID() {
+  if (crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, char => {
+    const random = Math.random() * 16 | 0;
+    const value = char === "x" ? random : (random & 0x3 | 0x8);
+    return value.toString(16);
+  });
+}
+
 // =============================================
 // RENDER MENU
 // =============================================
@@ -598,15 +539,12 @@ function renderProducts() {
     case "price-low":
       filtered.sort((a, b) => getPrice(a) - getPrice(b));
       break;
-
     case "price-high":
       filtered.sort((a, b) => getPrice(b) - getPrice(a));
       break;
-
     case "rating":
       filtered.sort((a, b) => b.rating - a.rating);
       break;
-
     case "popular":
       filtered.sort((a, b) => b.popular - a.popular);
       break;
@@ -755,7 +693,6 @@ function renderCustomOptions(groups) {
 
     const heading = document.createElement("label");
     heading.textContent = group.name;
-
     section.appendChild(heading);
 
     const wrapper = document.createElement("div");
@@ -1176,12 +1113,90 @@ document.querySelectorAll('input[name="payment"]').forEach(input => {
   input.addEventListener("change", updateQrisPayment);
 });
 
+// =============================================
+// SIMPAN PESANAN KE SUPABASE
+// =============================================
+
+async function saveOrderToSupabase(order) {
+  if (
+    typeof supabaseClient === "undefined" ||
+    !supabaseClient
+  ) {
+    throw new Error("Koneksi Supabase belum tersedia. Periksa supabase.js.");
+  }
+
+  // 1. Simpan data utama pesanan
+  const { error: orderError } = await supabaseClient
+    .from("orders")
+    .insert({
+      id: order.databaseId,
+      order_number: order.orderNumber,
+      customer_name: order.customer,
+      total: order.total,
+      table_number: order.table,
+      area: order.area,
+      order_note: order.note,
+      status: order.status
+    });
+
+  if (orderError) {
+    throw new Error("Gagal menyimpan pesanan: " + orderError.message);
+  }
+
+  // 2. Simpan detail setiap menu yang dipesan
+  const orderItems = order.items.map(item => ({
+    order_id: order.databaseId,
+    menu_item_id: null,
+    product_name: item.name,
+    quantity: item.quantity,
+    price: item.unitPrice,
+    subtotal: item.unitPrice * item.quantity,
+    customizations: item.toppings || [],
+    item_note: item.notes || ""
+  }));
+
+  const { error: itemsError } = await supabaseClient
+    .from("order_items")
+    .insert(orderItems);
+
+  if (itemsError) {
+    console.error("Detail pesanan gagal disimpan:", itemsError);
+
+    throw new Error(
+      "Pesanan utama sudah tersimpan, tetapi detail menu gagal disimpan: " +
+      itemsError.message
+    );
+  }
+
+  // 3. Simpan informasi pembayaran
+  const { error: paymentError } = await supabaseClient
+    .from("payments")
+    .insert({
+      order_id: order.databaseId,
+      payment_method: order.payment,
+      amount: order.total,
+      status: order.payment === "QRIS"
+        ? "Menunggu Verifikasi"
+        : "Belum Dibayar"
+    });
+
+  if (paymentError) {
+    console.error("Data pembayaran gagal disimpan:", paymentError);
+
+    throw new Error(
+      "Pesanan dan detail menu sudah tersimpan, tetapi data pembayaran gagal: " +
+      paymentError.message
+    );
+  }
+
+  return true;
+}
 
 // =============================================
 // SUBMIT PESANAN
 // =============================================
 
-document.getElementById("checkoutForm").addEventListener("submit", e => {
+document.getElementById("checkoutForm").addEventListener("submit", async e => {
   e.preventDefault();
 
   if (!tableNumber || !cart.length) {
@@ -1201,60 +1216,116 @@ document.getElementById("checkoutForm").addEventListener("submit", e => {
     return;
   }
 
-  const orderId = "PS-" + Date.now().toString().slice(-6);
+  if (
+    typeof supabaseClient === "undefined" ||
+    !supabaseClient
+  ) {
+    showToast("Koneksi database belum tersedia");
+    console.error("Supabase client tidak ditemukan.");
+    return;
+  }
+
+  const total = getCartTotal();
+  const orderNumber = "PS-" + Date.now().toString().slice(-6);
+  const databaseId = createUUID();
 
   const order = {
-    id: orderId,
+    databaseId,
+    orderNumber,
     customer,
     table: tableNumber,
     area: tableArea,
-    items: [...cart],
+    items: cart.map(item => ({ ...item })),
     note,
     payment: payment === "cashless" ? "QRIS" : "Tunai",
-    total: getCartTotal(),
+    total,
     status: payment === "cashless"
       ? "Menunggu Verifikasi Pembayaran"
       : "Pesanan Diterima",
     time: new Date().toLocaleString("id-ID")
   };
 
-  // Simpan pesanan lokal seperti fungsi sebelumnya
-  const orders = JSON.parse(
-    localStorage.getItem("bluegoldOrders") || "[]"
-  );
+  const originalButtonHTML = submitPaymentBtn.innerHTML;
 
-  orders.push(order);
-
-  localStorage.setItem(
-    "bluegoldOrders",
-    JSON.stringify(orders)
-  );
-
-  // Tampilkan konfirmasi pesanan
-  checkoutModal.classList.remove("open");
-
-  document.getElementById("orderNumber").textContent = orderId;
-
-  document.getElementById("orderStatusText").textContent =
-    order.status;
-
-  successModal.classList.add("open");
-
-  // Kosongkan keranjang
-  cart = [];
-  renderCart();
-
-  e.target.reset();
-
-  qrisPaymentDetails.classList.add("hidden");
-
-  submitPaymentBtn.disabled = false;
+  submitPaymentBtn.disabled = true;
   submitPaymentBtn.innerHTML = `
-    Pesan Sekarang
-    <i class="fa-solid fa-arrow-right"></i>
+    <i class="fa-solid fa-spinner fa-spin"></i>
+    Menyimpan Pesanan...
   `;
 
-  showToast("Pesanan berhasil dibuat!");
+  try {
+    await saveOrderToSupabase(order);
+
+    // Simpan salinan lokal setelah seluruh data berhasil masuk
+    const orders = JSON.parse(
+      localStorage.getItem("bluegoldOrders") || "[]"
+    );
+
+    orders.push({
+      id: order.orderNumber,
+      databaseId: order.databaseId,
+      customer: order.customer,
+      table: order.table,
+      area: order.area,
+      items: order.items,
+      note: order.note,
+      payment: order.payment,
+      total: order.total,
+      status: order.status,
+      time: order.time
+    });
+
+    localStorage.setItem(
+      "bluegoldOrders",
+      JSON.stringify(orders)
+    );
+
+    // Tampilkan konfirmasi
+    checkoutModal.classList.remove("open");
+
+    document.getElementById("orderNumber").textContent =
+      order.orderNumber;
+
+    document.getElementById("orderStatusText").textContent =
+      order.status;
+
+    successModal.classList.add("open");
+
+    // Kosongkan keranjang setelah berhasil
+    cart = [];
+    renderCart();
+
+    e.target.reset();
+
+    qrisPaymentDetails.classList.add("hidden");
+
+    showToast("Pesanan berhasil disimpan!");
+
+  } catch (error) {
+    console.error("Checkout error:", error);
+
+    alert(
+      "Pesanan belum berhasil diproses.\n\n" +
+      error.message +
+      "\n\nSilakan hubungi kasir sebelum mencoba mengirim ulang agar tidak terjadi pesanan ganda."
+    );
+
+  } finally {
+    submitPaymentBtn.disabled = false;
+
+    const selectedPayment = document.querySelector(
+      'input[name="payment"]:checked'
+    )?.value;
+
+    if (selectedPayment === "cashless") {
+      submitPaymentBtn.innerHTML = `
+        Saya Sudah Membayar
+        <i class="fa-solid fa-check"></i>
+      `;
+    } else {
+      submitPaymentBtn.innerHTML = originalButtonHTML;
+    }
+  }
 });
 
 // =============================================
@@ -1306,7 +1377,6 @@ const selectedTableText = document.getElementById("selectedTableText");
 const confirmTableBtn = document.getElementById("confirmTableBtn");
 const tableLabel = document.getElementById("tableLabel");
 
-// Data meja dari Supabase
 let tables = {
   Indoor1: [],
   Indoor2: [],
@@ -1315,7 +1385,6 @@ let tables = {
 
 let occupiedTables = [];
 
-// Nama area untuk tampilan
 const areaNames = {
   Indoor1: "Indoor Non-Smoking",
   Indoor2: "Indoor Smoking",
@@ -1327,7 +1396,7 @@ const areaNames = {
 // =============================================
 
 async function loadTablesFromSupabase() {
-  if (typeof supabaseClient === "undefined") {
+  if (typeof supabaseClient === "undefined" || !supabaseClient) {
     console.error("Supabase belum terhubung. Periksa supabase.js.");
     showToast("Koneksi database belum tersedia");
     return;
@@ -1344,7 +1413,6 @@ async function loadTablesFromSupabase() {
     return;
   }
 
-  // Kosongkan data sebelum mengisi ulang
   tables = {
     Indoor1: [],
     Indoor2: [],
@@ -1355,24 +1423,24 @@ async function loadTablesFromSupabase() {
 
   data.forEach(table => {
     const area = String(table.area || "").toLowerCase().trim();
-const status = String(table.status || "").toLowerCase().trim();
+    const status = String(table.status || "").toLowerCase().trim();
 
-let areaKey = "";
+    let areaKey = "";
 
-if (area === "outdoor" || area.includes("outdoor")) {
-  areaKey = "Outdoor";
-} else if (
-  area === "indoor1" ||
-  area.includes("non-smoking") ||
-  area.includes("non smoking")
-) {
-  areaKey = "Indoor1";
-} else if (
-  area === "indoor2" ||
-  (area.includes("indoor") && !area.includes("non"))
-) {
-  areaKey = "Indoor2";
-}
+    if (area === "outdoor" || area.includes("outdoor")) {
+      areaKey = "Outdoor";
+    } else if (
+      area === "indoor1" ||
+      area.includes("non-smoking") ||
+      area.includes("non smoking")
+    ) {
+      areaKey = "Indoor1";
+    } else if (
+      area === "indoor2" ||
+      (area.includes("indoor") && !area.includes("non"))
+    ) {
+      areaKey = "Indoor2";
+    }
 
     if (!areaKey) {
       console.warn("Area meja tidak dikenali:", table);
@@ -1390,14 +1458,12 @@ if (area === "outdoor" || area.includes("outdoor")) {
     }
   });
 
-  // Urutkan nomor meja
   Object.keys(tables).forEach(area => {
     tables[area].sort((a, b) =>
       a.localeCompare(b, undefined, { numeric: true })
     );
   });
 
-  // Render ulang area yang sedang aktif
   renderTables(tableArea || "Indoor1");
 
   console.log("Data meja berhasil dimuat dari Supabase:", tables);
@@ -1405,7 +1471,7 @@ if (area === "outdoor" || area.includes("outdoor")) {
 }
 
 // =============================================
-// SMOKING INDICATOR DI DALAM DENAH
+// SMOKING INDICATOR
 // =============================================
 
 (function injectSmokingStyle() {
@@ -1460,7 +1526,6 @@ if (area === "outdoor" || area.includes("outdoor")) {
   document.head.appendChild(style);
 })();
 
-// Buat indikator di dalam floor-plan, tepat sebelum meja
 function getSmokingIndicator() {
   let indicator = document.getElementById("smokingInfo");
 
@@ -1480,7 +1545,6 @@ function getSmokingIndicator() {
   return indicator;
 }
 
-// Perbarui logo dan teks sesuai area aktif
 function updateSmokingIndicator(area) {
   const indicator = getSmokingIndicator();
   const icon = document.getElementById("smokingIcon");
@@ -1643,10 +1707,8 @@ renderProducts();
 renderCart();
 renderTables("Indoor1");
 
-// Ambil data meja setelah halaman siap
 loadTablesFromSupabase();
 
-// Pastikan tab pertama aktif saat halaman dibuka
 document.querySelectorAll(".area-btn").forEach(btn => {
   btn.classList.toggle("active", btn.dataset.area === "Indoor1");
 });
