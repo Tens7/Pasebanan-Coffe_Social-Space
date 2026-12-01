@@ -1294,9 +1294,67 @@ const tables = {
   Indoor2: ["09", "10", "11", "12", "13", "14"],
   Outdoor: ["15", "16", "17", "18", "19", "20"]
 };
+// Mengambil data meja dari Supabase
+async function loadTablesFromSupabase() {
+  const { data, error } = await supabaseClient
+    .from("cafe_tables")
+    .select("table_number, area, status")
+    .order("table_number");
 
-// Meja yang sedang terisi
-const occupiedTables = ["03", "11", "16"];
+  if (error) {
+    console.error("Gagal mengambil data meja:", error.message);
+    showToast("Gagal memuat data meja");
+    return;
+  }
+
+  tables = {
+    Indoor1: [],
+    Indoor2: [],
+    Outdoor: []
+  };
+
+  occupiedTables = [];
+
+  data.forEach(table => {
+    const area = String(table.area).toLowerCase();
+    const status = String(table.status).toLowerCase();
+
+    let areaKey;
+
+    if (area.includes("outdoor")) {
+      areaKey = "Outdoor";
+    } else if (area.includes("indoor") && area.includes("non")) {
+      areaKey = "Indoor1";
+    } else if (area.includes("indoor")) {
+      areaKey = "Indoor2";
+    }
+
+    if (!areaKey) return;
+
+    const number = String(table.table_number);
+
+    tables[areaKey].push(number);
+
+    if (
+      ["occupied", "booked", "reserved", "unavailable"].includes(status)
+    ) {
+      occupiedTables.push(number);
+    }
+  });
+
+  renderTables(tableArea || "Indoor1");
+
+  console.log("Data meja berhasil dimuat:", tables);
+}
+
+// Data meja dari Supabase
+let tables = {
+  Indoor1: [],
+  Indoor2: [],
+  Outdoor: []
+};
+
+let occupiedTables = [];
 
 // Nama area untuk tampilan
 const areaNames = {
@@ -1537,9 +1595,8 @@ function showToast(message) {
 
 renderProducts();
 renderCart();
-
-// Default area pertama
 renderTables("Indoor1");
+loadTablesFromSupabase();
 
 // Pastikan tab pertama aktif saat halaman dibuka
 document.querySelectorAll(".area-btn").forEach(btn => {
