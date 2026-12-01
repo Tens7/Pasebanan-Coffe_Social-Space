@@ -24,13 +24,18 @@
   ========================================== -->
   <header class="navbar">
 
+    <!-- BRAND -->
     <a href="#" class="brand">
       <span class="brand-mark">
         <i class="fa-solid fa-mug-hot"></i>
       </span>
-      <span>PASEBANAN<span class="brand-dot">.</span></span>
+
+      <span class="brand-name">
+        PASEBANAN<span class="brand-dot">.</span>
+      </span>
     </a>
 
+    <!-- NAVIGATION -->
     <div class="nav-center">
       <a href="#menu" class="nav-link active" data-category="All Menu">
         MENU
@@ -45,19 +50,30 @@
       </a>
     </div>
 
+    <!-- ACTION BUTTONS -->
     <div class="nav-actions">
 
-      <button class="icon-btn" id="themeToggle" aria-label="Ganti tema">
+      <button
+        class="icon-btn"
+        id="themeToggle"
+        aria-label="Ganti tema"
+        type="button"
+      >
         <i class="fa-solid fa-moon"></i>
       </button>
 
-      <button class="cart-trigger" id="cartToggle">
+      <button
+        class="cart-trigger"
+        id="cartToggle"
+        type="button"
+      >
         <i class="fa-solid fa-bag-shopping"></i>
         <span class="cart-label">KERANJANG</span>
         <span class="cart-count" id="cartCount">0</span>
       </button>
 
     </div>
+
   </header>
 
 
@@ -862,11 +878,10 @@
   </footer>
 
 
-<!-- JAVASCRIPT -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase.js"></script>
-<script src="script.js"></script>
-</body>
-  
+  <!-- JAVASCRIPT -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./supabase.js"></script>
+  <script src="./script.js"></script>
+
 </body>
 </html>
