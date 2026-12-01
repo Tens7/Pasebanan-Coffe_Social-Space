@@ -1,3 +1,4 @@
+
 // =============================================
 // PASEBANAN COFFEE & SOCIAL SPACE
 // MENU ORDERING SYSTEM
@@ -1255,6 +1256,7 @@ document.getElementById("closeCheckout").addEventListener("click", () => {
 document.getElementById("finishOrder").addEventListener("click", () => {
   successModal.classList.remove("open");
 });
+
 // =============================================
 // THEME TOGGLE
 // =============================================
@@ -1288,65 +1290,6 @@ const selectedTableText = document.getElementById("selectedTableText");
 const confirmTableBtn = document.getElementById("confirmTableBtn");
 const tableLabel = document.getElementById("tableLabel");
 
-// Area dan nomor meja
-const tables = {
-  Indoor1: ["01", "02", "03", "04", "05", "06", "07", "08"],
-  Indoor2: ["09", "10", "11", "12", "13", "14"],
-  Outdoor: ["15", "16", "17", "18", "19", "20"]
-};
-// Mengambil data meja dari Supabase
-async function loadTablesFromSupabase() {
-  const { data, error } = await supabaseClient
-    .from("cafe_tables")
-    .select("table_number, area, status")
-    .order("table_number");
-
-  if (error) {
-    console.error("Gagal mengambil data meja:", error.message);
-    showToast("Gagal memuat data meja");
-    return;
-  }
-
-  tables = {
-    Indoor1: [],
-    Indoor2: [],
-    Outdoor: []
-  };
-
-  occupiedTables = [];
-
-  data.forEach(table => {
-    const area = String(table.area).toLowerCase();
-    const status = String(table.status).toLowerCase();
-
-    let areaKey;
-
-    if (area.includes("outdoor")) {
-      areaKey = "Outdoor";
-    } else if (area.includes("indoor") && area.includes("non")) {
-      areaKey = "Indoor1";
-    } else if (area.includes("indoor")) {
-      areaKey = "Indoor2";
-    }
-
-    if (!areaKey) return;
-
-    const number = String(table.table_number);
-
-    tables[areaKey].push(number);
-
-    if (
-      ["occupied", "booked", "reserved", "unavailable"].includes(status)
-    ) {
-      occupiedTables.push(number);
-    }
-  });
-
-  renderTables(tableArea || "Indoor1");
-
-  console.log("Data meja berhasil dimuat:", tables);
-}
-
 // Data meja dari Supabase
 let tables = {
   Indoor1: [],
@@ -1364,10 +1307,84 @@ const areaNames = {
 };
 
 // =============================================
+// MENGAMBIL DATA MEJA DARI SUPABASE
+// =============================================
+
+async function loadTablesFromSupabase() {
+  if (typeof supabaseClient === "undefined") {
+    console.error("Supabase belum terhubung. Periksa supabase.js.");
+    showToast("Koneksi database belum tersedia");
+    return;
+  }
+
+  const { data, error } = await supabaseClient
+    .from("cafe_tables")
+    .select("table_number, area, status")
+    .order("table_number");
+
+  if (error) {
+    console.error("Gagal mengambil data meja:", error.message);
+    showToast("Gagal memuat data meja");
+    return;
+  }
+
+  // Kosongkan data sebelum mengisi ulang
+  tables = {
+    Indoor1: [],
+    Indoor2: [],
+    Outdoor: []
+  };
+
+  occupiedTables = [];
+
+  data.forEach(table => {
+    const area = String(table.area || "").toLowerCase().trim();
+    const status = String(table.status || "").toLowerCase().trim();
+
+    let areaKey = "";
+
+    if (area.includes("outdoor")) {
+      areaKey = "Outdoor";
+    } else if (area.includes("indoor") && area.includes("non")) {
+      areaKey = "Indoor1";
+    } else if (area.includes("indoor")) {
+      areaKey = "Indoor2";
+    }
+
+    if (!areaKey) {
+      console.warn("Area meja tidak dikenali:", table);
+      return;
+    }
+
+    const number = String(table.table_number);
+
+    tables[areaKey].push(number);
+
+    if (
+      ["occupied", "booked", "reserved", "unavailable", "terisi", "dipesan"].includes(status)
+    ) {
+      occupiedTables.push(number);
+    }
+  });
+
+  // Urutkan nomor meja
+  Object.keys(tables).forEach(area => {
+    tables[area].sort((a, b) =>
+      a.localeCompare(b, undefined, { numeric: true })
+    );
+  });
+
+  // Render ulang area yang sedang aktif
+  renderTables(tableArea || "Indoor1");
+
+  console.log("Data meja berhasil dimuat dari Supabase:", tables);
+  console.log("Meja yang sedang terisi:", occupiedTables);
+}
+
+// =============================================
 // SMOKING INDICATOR DI DALAM DENAH
 // =============================================
 
-// Tambahkan style indikator tanpa perlu edit style.css
 (function injectSmokingStyle() {
   if (document.getElementById("smokingIndicatorStyle")) return;
 
@@ -1462,11 +1479,9 @@ function updateSmokingIndicator(area) {
 // =============================================
 
 function renderTables(area) {
-  // Simpan area aktif
   tableArea = area;
   selectedTable = "";
 
-  // Update judul area
   const currentAreaName = areaNames[area] || area;
 
   if (areaTitle) {
@@ -1477,16 +1492,24 @@ function renderTables(area) {
     areaLabel.textContent = currentAreaName.toUpperCase();
   }
 
-  // Update logo smoking/non-smoking dalam denah
   updateSmokingIndicator(area);
 
-  // Reset pilihan meja ketika pindah area
   selectedTableText.textContent = "BELUM ADA MEJA YANG DIPILIH";
   confirmTableBtn.disabled = true;
   tableGrid.innerHTML = "";
 
-  // Render seluruh meja di area aktif
-  (tables[area] || []).forEach(number => {
+  const areaTables = tables[area] || [];
+
+  if (areaTables.length === 0) {
+    tableGrid.innerHTML = `
+      <p class="table-empty">
+        Data meja untuk area ini belum tersedia.
+      </p>
+    `;
+    return;
+  }
+
+  areaTables.forEach(number => {
     const occupied = occupiedTables.includes(number);
 
     const button = document.createElement("button");
@@ -1499,11 +1522,10 @@ function renderTables(area) {
       <span>Meja ${number}</span>
     `;
 
-    // Pilih meja yang tersedia
     if (!occupied) {
       button.addEventListener("click", () => {
-        document.querySelectorAll(".table-seat").forEach(s => {
-          s.classList.remove("selected");
+        document.querySelectorAll(".table-seat").forEach(seat => {
+          seat.classList.remove("selected");
         });
 
         button.classList.add("selected");
@@ -1565,6 +1587,7 @@ confirmTableBtn.addEventListener("click", () => {
 
 document.getElementById("changeTableBtn").addEventListener("click", () => {
   tableNumber = "";
+  selectedTable = "";
 
   document.querySelector(".table-banner").classList.remove("confirmed");
 
@@ -1596,6 +1619,8 @@ function showToast(message) {
 renderProducts();
 renderCart();
 renderTables("Indoor1");
+
+// Ambil data meja setelah halaman siap
 loadTablesFromSupabase();
 
 // Pastikan tab pertama aktif saat halaman dibuka
