@@ -1,13 +1,30 @@
-// =========================================
-// PASEBANANAN - SUPABASE CONNECTION
-// =========================================
 
-const SUPABASE_URL = "ISI_PROJECT_URL_KAMU";
-const SUPABASE_KEY = "ISI_PUBLISHABLE_KEY_KAMU";
+ // =========================================
+ // PASEBANAN - SUPABASE CONNECTION
+ // =========================================
+
+const SUPABASE_URL = "https://ndysqqcdwxyimaiskiuc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_-Z20HKyYvwxYbvcQ5WYtog_SWFbZv19";
 
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
 
-console.log("Supabase connected!");
+// TEST KONEKSI
+async function testSupabaseConnection() {
+  const { data, error } = await supabaseClient
+    .from("cafe_tables")
+    .select("table_number, area, status")
+    .limit(1);
+
+  if (error) {
+    console.error("Supabase connection error:", error.message);
+    return;
+  }
+
+  console.log("Supabase berhasil terhubung!");
+  console.log("Data meja berhasil dibaca:", data);
+}
+
+testSupabaseConnection();
