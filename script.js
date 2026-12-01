@@ -1176,6 +1176,7 @@ document.querySelectorAll('input[name="payment"]').forEach(input => {
   input.addEventListener("change", updateQrisPayment);
 });
 
+
 // =============================================
 // SUBMIT PESANAN
 // =============================================
@@ -1183,15 +1184,22 @@ document.querySelectorAll('input[name="payment"]').forEach(input => {
 document.getElementById("checkoutForm").addEventListener("submit", e => {
   e.preventDefault();
 
-  if (!tableNumber || !cart.length) return;
+  if (!tableNumber || !cart.length) {
+    showToast("Pilih meja dan isi keranjang terlebih dahulu");
+    return;
+  }
 
   const customer = document.getElementById("customerName").value.trim();
   const note = document.getElementById("orderNote").value.trim();
+
   const payment = document.querySelector(
     'input[name="payment"]:checked'
   )?.value;
 
-  if (!customer || !payment) return;
+  if (!customer || !payment) {
+    showToast("Lengkapi data pesanan terlebih dahulu");
+    return;
+  }
 
   const orderId = "PS-" + Date.now().toString().slice(-6);
 
@@ -1210,160 +1218,44 @@ document.getElementById("checkoutForm").addEventListener("submit", e => {
     time: new Date().toLocaleString("id-ID")
   };
 
+  // Simpan pesanan lokal seperti fungsi sebelumnya
   const orders = JSON.parse(
     localStorage.getItem("bluegoldOrders") || "[]"
   );
 
   orders.push(order);
 
-  localStorage.setItem("bluegoldOrders", JSON.stringify(orders));
+  localStorage.setItem(
+    "bluegoldOrders",
+    JSON.stringify(orders)
+  );
 
+  // Tampilkan konfirmasi pesanan
   checkoutModal.classList.remove("open");
 
   document.getElementById("orderNumber").textContent = orderId;
 
   document.getElementById("orderStatusText").textContent =
-    payment === "cashless"
-      ? "Menunggu Verifikasi Pembayaran"
-      : "Pesanan Diterima";
+    order.status;
 
   successModal.classList.add("open");
 
+  // Kosongkan keranjang
   cart = [];
   renderCart();
+
   e.target.reset();
 
-  
- // Proses pesanan ke Supabase
-document.getElementById("checkoutForm").addEventListener("submit", async e => {
-  e.preventDefault();
+  qrisPaymentDetails.classList.add("hidden");
 
-  if (!tableNumber || !cart.length) {
-    showToast("Pilih meja dan isi keranjang terlebih dahulu");
-    return;
-  }
+  submitPaymentBtn.disabled = false;
+  submitPaymentBtn.innerHTML = `
+    Pesan Sekarang
+    <i class="fa-solid fa-arrow-right"></i>
+  `;
 
-  const customer = document.getElementById("customerName").value.trim();
-  const note = document.getElementById("orderNote").value.trim();
-  const payment = document.querySelector(
-    'input[name="payment"]:checked'
-  )?.value;
-
-  if (!customer || !payment) {
-    showToast("Lengkapi data pesanan terlebih dahulu");
-    return;
-  }
-
-  const orderId = "PS-" + Date.now().toString().slice(-6);
-  const total = getCartTotal();
-  const paymentMethod = payment === "cashless" ? "QRIS" : "Tunai";
-
-  const order = {
-    id: orderId,
-    customer,
-    table: tableNumber,
-    area: tableArea,
-    items: [...cart],
-    note,
-    payment: paymentMethod,
-    total,
-    status: payment === "cashless"
-      ? "Menunggu Verifikasi Pembayaran"
-      : "Pesanan Diterima",
-    time: new Date().toLocaleString("id-ID")
-  };
-
-  const submitButton = document.getElementById("submitPaymentBtn");
-  submitButton.disabled = true;
-  submitButton.textContent = "Memproses Pesanan...";
-
-  try {
-    // Simpan pesanan utama
-    const { data: savedOrder, error: orderError } =
-      await supabaseClient
-        .from("orders")
-        .insert({
-          customer_name: customer,
-          table_number: tableNumber,
-          total_amount: total,
-          payment_method: paymentMethod,
-          status: order.status,
-          note: note
-        })
-        .select()
-        .single();
-
-    if (orderError) throw orderError;
-
-    // Simpan rincian menu
-    const orderItems = cart.map(item => ({
-      order_id: savedOrder.id,
-      menu_name: item.name,
-      quantity: item.quantity,
-      unit_price: item.unitPrice,
-      subtotal: item.unitPrice * item.quantity,
-      notes: [
-        ...(item.toppings || []),
-        item.notes || ""
-      ].filter(Boolean).join(", ")
-    }));
-
-    const { error: itemsError } = await supabaseClient
-      .from("order_items")
-      .insert(orderItems);
-
-    if (itemsError) throw itemsError;
-
-    // Simpan pembayaran
-    const { error: paymentError } = await supabaseClient
-      .from("payments")
-      .insert({
-        order_id: savedOrder.id,
-        payment_method: paymentMethod,
-        amount: total,
-        status: payment === "cashless" ? "pending" : "unpaid"
-      });
-
-    if (paymentError) throw paymentError;
-
-    // Simpan salinan lokal
-    const orders = JSON.parse(
-      localStorage.getItem("bluegoldOrders") || "[]"
-    );
-
-    orders.push({
-      ...order,
-      databaseId: savedOrder.id
-    });
-
-    localStorage.setItem("bluegoldOrders", JSON.stringify(orders));
-
-    // Tampilkan konfirmasi
-    checkoutModal.classList.remove("open");
-
-    document.getElementById("orderNumber").textContent = orderId;
-    document.getElementById("orderStatusText").textContent = order.status;
-
-    successModal.classList.add("open");
-
-    // Bersihkan keranjang
-    cart = [];
-    renderCart();
-    e.target.reset();
-    qrisPaymentDetails.classList.add("hidden");
-
-    showToast("Pesanan berhasil dikirim!");
-
-  } catch (error) {
-    console.error("Checkout error:", error);
-    alert("Pesanan gagal disimpan: " + error.message);
-
-  } finally {
-    submitButton.disabled = false;
-    updateQrisPayment();
-  }
+  showToast("Pesanan berhasil dibuat!");
 });
-
 
 // =============================================
 // TUTUP CHECKOUT
