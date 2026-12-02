@@ -1462,6 +1462,31 @@ async function loadTablesFromFirebase() {
 }
 
 // =============================================
+// INDIKATOR AREA SMOKING
+// =============================================
+
+function updateSmokingIndicator(area) {
+  const smokingInfo = document.getElementById("smokingInfo");
+  const smokingIcon = document.getElementById("smokingIcon");
+  const smokingText = document.getElementById("smokingText");
+
+  if (!smokingInfo || !smokingIcon || !smokingText) return;
+
+  const isNonSmoking = area === "Indoor1";
+
+  smokingInfo.classList.toggle("non-smoking", isNonSmoking);
+  smokingInfo.classList.toggle("smoking", !isNonSmoking);
+
+  smokingIcon.className = isNonSmoking
+    ? "fa-solid fa-ban-smoking"
+    : "fa-solid fa-smoking";
+
+  smokingText.textContent = isNonSmoking
+    ? "NON-SMOKING AREA"
+    : "SMOKING AREA";
+}
+
+// =============================================
 // RENDER MEJA
 // =============================================
 
