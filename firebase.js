@@ -24,8 +24,8 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 
-export const ADMIN_UID = "Lm4oV1zCEYZusByDy2ZPCTazqWr1";
-export const ADMIN_EMAIL = "sistem.informasi@anak.uii.baik";
+export const ADMIN_UID = "LI7FE6WawAZu3QUzjJfXMfeewRF3";
+export const ADMIN_EMAIL = "tdtns07@gmail.com";
 
 export function isAdmin(user) {
   return Boolean(
