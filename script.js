@@ -1428,9 +1428,6 @@ function listenToOrderStatus(databaseId) {
         JSON.stringify(updatedOrders)
       );
 
-      // Mulai memantau status pesanan secara realtime
-      listenToOrderStatus(order.databaseId);
-
       // Beri tahu pelanggan ketika status berubah
       if (
         previousOrderStatus !== null &&
@@ -1577,24 +1574,78 @@ function loadTablesFromFirebase() {
   );
 }
 
-// =============================================
-// AMBIL DATA MEJA DARI FIREBASE
-// =============================================
+// ---------- RENDER TAMPILAN MEJA ---------- //
+
+function renderTables(area) {
+  if (!tableGrid) return;
+
+  const areaTables = tables[area] || [];
+
+  if (areaTitle) areaTitle.textContent = areaNames[area] || area;
+  if (areaLabel) areaLabel.textContent = areaNames[area] || area;
+
+  updateSmokingIndicator(area);
+
+  if (!areaTables.length) {
+    tableGrid.innerHTML = `
+      <p class="table-empty">
+        Belum ada meja tersedia di area ini.
+      </p>
+    `;
+    return;
+  }
+
+  tableGrid.innerHTML = areaTables.map(number => {
+    const tableId = `${area}:${number}`;
+    const isOccupied = occupiedTables.includes(tableId);
+    const isSelected = selectedTable === tableId;
+
+    return `
+      <button
+        type="button"
+        class="table-card ${isOccupied ? "occupied" : ""} ${isSelected ? "selected" : ""}"
+        data-table="${tableId}"
+        ${isOccupied ? "disabled" : ""}
+      >
+        <span class="table-icon">🪑</span>
+        <span class="table-number">${number}</span>
+        <span class="table-status">
+          ${isOccupied ? "Terisi" : "Tersedia"}
+        </span>
+      </button>
+    `;
+  }).join("");
+
+  tableGrid.querySelectorAll(".table-card:not(:disabled)").forEach(button => {
+    button.addEventListener("click", () => {
+      selectedTable = button.dataset.table;
+      tableArea = area;
+      renderTables(area);
+
+      if (selectedTableText) {
+        selectedTableText.textContent =
+          `Meja ${selectedTable.split(":")[1]} · ${areaNames[area]}`;
+      }
+
+      if (confirmTableBtn) {
+        confirmTableBtn.disabled = false;
+      }
+    });
+  });
+}
+
+// ---------- LOAD DATA MEJA DARI FIREBASE ---------- //
 
 let unsubscribeTables = null;
 
 function loadTablesFromFirebase() {
-  if (unsubscribeTables) {
-    unsubscribeTables();
-  }
+  if (unsubscribeTables) unsubscribeTables();
 
   const tablesRef = collection(db, "cafe_tables");
 
   unsubscribeTables = onSnapshot(
     tablesRef,
-
     snapshot => {
-      // Kosongkan data lama
       tables = {
         Indoor1: [],
         Indoor2: [],
@@ -1603,54 +1654,44 @@ function loadTablesFromFirebase() {
 
       occupiedTables = [];
 
-      snapshot.forEach(document => {
-        const data = document.data();
+      snapshot.forEach(docSnapshot => {
+        const data = docSnapshot.data();
 
         const area = String(data.area || "").trim();
         const number = String(data.table_number || "").trim();
         const status = String(data.status || "").toLowerCase().trim();
 
-        if (!number || !tables[area]) {
-          return;
-        }
+        if (!number || !tables[area]) return;
 
-        // Masukkan nomor meja sesuai area
         tables[area].push(number);
 
-        // Tandai meja yang tidak tersedia
         if (status !== "available") {
           occupiedTables.push(`${area}:${number}`);
         }
       });
 
-      // Urutkan nomor meja
       Object.keys(tables).forEach(area => {
-        tables[area].sort((a, b) => {
-          return Number(a) - Number(b);
-        });
+        tables[area].sort((a, b) => Number(a) - Number(b));
       });
 
-      // Tampilkan kembali area yang sedang dipilih
-      const activeArea = document.querySelector(
-        ".area-btn.active"
-      );
-
+      const activeArea = document.querySelector(".area-btn.active");
       const currentArea = activeArea?.dataset.area || "Indoor1";
 
-      renderTables(currentArea, true);
+      renderTables(currentArea);
 
       console.log("Data meja berhasil dimuat:", tables);
       console.log("Meja tidak tersedia:", occupiedTables);
     },
-
     error => {
       console.error("Gagal mengambil data meja:", error);
 
-      tableGrid.innerHTML = `
-        <p class="table-empty">
-          Gagal memuat data meja. Silakan periksa koneksi Firebase.
-        </p>
-      `;
+      if (tableGrid) {
+        tableGrid.innerHTML = `
+          <p class="table-empty">
+            Gagal memuat data meja. Periksa koneksi Firebase.
+          </p>
+        `;
+      }
     }
   );
 }
@@ -1676,9 +1717,12 @@ document.querySelectorAll(".area-btn").forEach(btn => {
 // =============================================
 
 confirmTableBtn.addEventListener("click", () => {
-  if (!selectedTable) return;
+  if (!selectedTable || !tableArea) {
+    showToast("Silakan pilih meja terlebih dahulu");
+    return;
+  }
 
-  tableNumber = selectedTable;
+  tableNumber = selectedTable.split(":")[1];
 
   tableLabel.textContent =
     `MEJA ${tableNumber} · ${areaNames[tableArea].toUpperCase()}`;
@@ -1690,7 +1734,7 @@ confirmTableBtn.addEventListener("click", () => {
     block: "center"
   });
 
-  showToast(`Meja ${tableNumber} dipilih`);
+  showToast(`Meja ${tableNumber} berhasil dipilih`);
 });
 
 // =============================================
@@ -1728,15 +1772,20 @@ function showToast(message) {
 // START
 // =============================================
 
+// =============================================
+// START
+// =============================================
+
 renderProducts();
 renderCart();
-renderTables("Indoor1");
-
-loadTablesFromFirebase();
 
 document.querySelectorAll(".area-btn").forEach(btn => {
   btn.classList.toggle("active", btn.dataset.area === "Indoor1");
 });
+
+renderTables("Indoor1");
+loadTablesFromFirebase();
+
 // Pulihkan pemantauan pesanan terakhir
 const savedOrders = JSON.parse(
   localStorage.getItem("bluegoldOrders") || "[]"
@@ -1749,5 +1798,7 @@ if (savedOrders.length > 0) {
     listenToOrderStatus(latestOrder.databaseId);
   }
 }
+
+console.log("PASEBANAN Coffee siap!");
 
 console.log("PASEBANAN Coffee siap!");
