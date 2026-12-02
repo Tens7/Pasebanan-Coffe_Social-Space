@@ -1472,13 +1472,6 @@ function updateSmokingIndicator(area) {
 
   if (!smokingInfo || !smokingIcon || !smokingText) return;
 
- function updateSmokingIndicator(area) {
-  const smokingInfo = document.getElementById("smokingInfo");
-  const smokingIcon = document.getElementById("smokingIcon");
-  const smokingText = document.getElementById("smokingText");
-
-  if (!smokingInfo || !smokingIcon || !smokingText) return;
-
   if (area === "Indoor1") {
     smokingInfo.classList.remove("smoking");
     smokingInfo.classList.add("non-smoking");
@@ -1647,4 +1640,3 @@ document.querySelectorAll(".area-btn").forEach(btn => {
 });
 
 console.log("PASEBANAN Coffee siap!");
-}
