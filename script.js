@@ -1205,15 +1205,6 @@ document.getElementById("checkoutForm").addEventListener("submit", async e => {
     return;
   }
 
-  if (
-    typeof supabaseClient === "undefined" ||
-    !supabaseClient
-  ) {
-    showToast("Koneksi database belum tersedia");
-    console.error("Supabase client tidak ditemukan.");
-    return;
-  }
-
   const total = getCartTotal();
   const orderNumber = "PS-" + Date.now().toString().slice(-6);
   const databaseId = createUUID();
