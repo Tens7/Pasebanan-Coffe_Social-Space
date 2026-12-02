@@ -1,3 +1,4 @@
+
 // =============================================
 // PASEBANAN COFFEE & SOCIAL SPACE
 // MENU ORDERING SYSTEM
@@ -1126,60 +1127,80 @@ document.querySelectorAll('input[name="payment"]').forEach(input => {
 // SIMPAN PESANAN KE SUPABASE
 // =============================================
 
+async function saveOrderToSupabase(order) {
+  if (
+    typeof supabaseClient === "undefined" ||
+    !supabaseClient
+  ) {
+    throw new Error("Koneksi Supabase belum tersedia. Periksa supabase.js.");
+  }
 
-async function saveOrderToFirebase(order) {
-  const batch = writeBatch(db);
-
-  // 1. Data utama pesanan
-  const orderRef = doc(db, "orders", order.databaseId);
-
-  batch.set(orderRef, {
-    order_number: order.orderNumber,
-    customer_name: order.customer,
-    total: Number(order.total),
-    table_number: String(order.table),
-    area: order.area,
-    order_note: order.note || "",
-    status: order.status,
-    created_at: serverTimestamp()
-  });
-
-  // 2. Detail menu yang dipesan
-  order.items.forEach((item) => {
-    const itemRef = doc(collection(db, "order_items"));
-
-    batch.set(itemRef, {
-      order_id: order.databaseId,
-      menu_item_id: null,
-      product_name: item.name,
-      quantity: Number(item.quantity),
-      price: Number(item.unitPrice),
-      subtotal: Number(item.unitPrice) * Number(item.quantity),
-      customizations: item.toppings || [],
-      item_note: item.notes || "",
-      created_at: serverTimestamp()
+  // 1. Simpan data utama pesanan
+  const { error: orderError } = await supabaseClient
+    .from("orders")
+    .insert({
+      id: order.databaseId,
+      order_number: order.orderNumber,
+      customer_name: order.customer,
+      total: order.total,
+      table_number: order.table,
+      area: order.area,
+      order_note: order.note,
+      status: order.status
     });
-  });
 
-  // 3. Informasi pembayaran
-  const paymentRef = doc(collection(db, "payments"));
+  if (orderError) {
+    throw new Error("Gagal menyimpan pesanan: " + orderError.message);
+  }
 
-  batch.set(paymentRef, {
+  // 2. Simpan detail setiap menu yang dipesan
+  const orderItems = order.items.map(item => ({
     order_id: order.databaseId,
-    payment_method: order.payment,
-    amount: Number(order.total),
-    status: order.payment === "QRIS"
-      ? "Menunggu Verifikasi"
-      : "Belum Dibayar",
-    created_at: serverTimestamp()
-  });
+    menu_item_id: null,
+    product_name: item.name,
+    quantity: item.quantity,
+    price: item.unitPrice,
+    subtotal: item.unitPrice * item.quantity,
+    customizations: item.toppings || [],
+    item_note: item.notes || ""
+  }));
 
-  // Simpan ketiga jenis data secara bersamaan
-  await batch.commit();
+  const { error: itemsError } = await supabaseClient
+    .from("order_items")
+    .insert(orderItems);
+
+  if (itemsError) {
+    console.error("Detail pesanan gagal disimpan:", itemsError);
+
+    throw new Error(
+      "Pesanan utama sudah tersimpan, tetapi detail menu gagal disimpan: " +
+      itemsError.message
+    );
+  }
+
+  // 3. Simpan informasi pembayaran
+  const { error: paymentError } = await supabaseClient
+    .from("payments")
+    .insert({
+      order_id: order.databaseId,
+      payment_method: order.payment,
+      amount: order.total,
+      status: order.payment === "QRIS"
+        ? "Menunggu Verifikasi"
+        : "Belum Dibayar"
+    });
+
+  if (paymentError) {
+    console.error("Data pembayaran gagal disimpan:", paymentError);
+
+    throw new Error(
+      "Pesanan dan detail menu sudah tersimpan, tetapi data pembayaran gagal: " +
+      paymentError.message
+    );
+  }
 
   return true;
 }
-
 
 // =============================================
 // SUBMIT PESANAN
@@ -1202,6 +1223,15 @@ document.getElementById("checkoutForm").addEventListener("submit", async e => {
 
   if (!customer || !payment) {
     showToast("Lengkapi data pesanan terlebih dahulu");
+    return;
+  }
+
+  if (
+    typeof supabaseClient === "undefined" ||
+    !supabaseClient
+  ) {
+    showToast("Koneksi database belum tersedia");
+    console.error("Supabase client tidak ditemukan.");
     return;
   }
 
@@ -1234,7 +1264,7 @@ document.getElementById("checkoutForm").addEventListener("submit", async e => {
   `;
 
   try {
-    await saveOrderToFirebase(order);
+    await saveOrderToSupabase(order);
 
     // Simpan salinan lokal setelah seluruh data berhasil masuk
     const orders = JSON.parse(
@@ -1375,90 +1405,23 @@ const areaNames = {
 // MENGAMBIL DATA MEJA DARI SUPABASE
 // =============================================
 
-
-async function loadTablesFromFirebase() {
-  try {
-    const snapshot = await getDocs(
-      collection(db, "cafe_tables")
-    );
-
-    tables = {
-      Indoor1: [],
-      Indoor2: [],
-      Outdoor: []
-    };
-
-    occupiedTables = [];
-
-    snapshot.forEach((document) => {
-      const table = document.data();
-
-      const area = String(table.area || "")
-        .toLowerCase()
-        .trim();
-
-      const status = String(table.status || "")
-        .toLowerCase()
-        .trim();
-
-      let areaKey = "";
-
-      if (area === "outdoor" || area.includes("outdoor")) {
-        areaKey = "Outdoor";
-      } else if (
-        area === "indoor1" ||
-        area.includes("non-smoking") ||
-        area.includes("non smoking")
-      ) {
-        areaKey = "Indoor1";
-      } else if (
-        area === "indoor2" ||
-        (area.includes("indoor") && !area.includes("non"))
-      ) {
-        areaKey = "Indoor2";
-      }
-
-      if (!areaKey) {
-        console.warn("Area meja tidak dikenali:", table);
-        return;
-      }
-
-      const number = String(table.table_number ?? "");
-
-      if (!number) return;
-
-      tables[areaKey].push(number);
-
-      if (
-        [
-          "occupied",
-          "booked",
-          "reserved",
-          "unavailable",
-          "terisi",
-          "dipesan"
-        ].includes(status)
-      ) {
-        occupiedTables.push(number);
-      }
-    });
-
-    Object.keys(tables).forEach((area) => {
-      tables[area].sort((a, b) =>
-        a.localeCompare(b, undefined, { numeric: true })
-      );
-    });
-
-    renderTables(tableArea || "Indoor1");
-
-    console.log("Data meja berhasil dimuat dari Firebase:", tables);
-    console.log("Meja yang sedang terisi:", occupiedTables);
-
-  } catch (error) {
-    console.error("Gagal mengambil data meja Firebase:", error);
-    showToast("Gagal memuat data meja");
+async function loadTablesFromSupabase() {
+  if (typeof supabaseClient === "undefined" || !supabaseClient) {
+    console.error("Supabase belum terhubung. Periksa supabase.js.");
+    showToast("Koneksi database belum tersedia");
+    return;
   }
-}
+
+  const { data, error } = await supabaseClient
+    .from("cafe_tables")
+    .select("table_number, area, status")
+    .order("table_number");
+
+  if (error) {
+    console.error("Gagal mengambil data meja:", error.message);
+    showToast("Gagal memuat data meja");
+    return;
+  }
 
   tables = {
     Indoor1: [],
@@ -1754,7 +1717,7 @@ renderProducts();
 renderCart();
 renderTables("Indoor1");
 
-loadTablesFromFirebase();
+loadTablesFromSupabase();
 
 document.querySelectorAll(".area-btn").forEach(btn => {
   btn.classList.toggle("active", btn.dataset.area === "Indoor1");
