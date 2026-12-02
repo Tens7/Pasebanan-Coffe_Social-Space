@@ -3,12 +3,10 @@
 // MENU ORDERING SYSTEM
 // =============================================
 
-import { db } from "./firebase.js";
-
 import {
   collection,
   doc,
-  getDocs,
+  onSnapshot,
   writeBatch,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -1373,92 +1371,81 @@ const areaNames = {
 };
 
 // =============================================
-// MENGAMBIL DATA MEJA DARI FIREBASE
+// REALTIME STATUS PESANAN
 // =============================================
 
-async function loadTablesFromFirebase() {
-  try {
-    const snapshot = await getDocs(collection(db, "cafe_tables"));
+let unsubscribeOrderStatus = null;
+let previousOrderStatus = null;
 
-    tables = {
-      Indoor1: [],
-      Indoor2: [],
-      Outdoor: []
-    };
-
-    occupiedTables = [];
-
-    snapshot.forEach(tableDoc => {
-      const table = tableDoc.data();
-
-      const area = String(table.area || "")
-        .toLowerCase()
-        .trim();
-
-      const status = String(table.status || "")
-        .toLowerCase()
-        .trim();
-
-      let areaKey = "";
-
-      if (area === "outdoor" || area.includes("outdoor")) {
-        areaKey = "Outdoor";
-      } else if (
-        area === "indoor1" ||
-        area.includes("non-smoking") ||
-        area.includes("non smoking")
-      ) {
-        areaKey = "Indoor1";
-      } else if (
-        area === "indoor2" ||
-        (area.includes("indoor") && !area.includes("non"))
-      ) {
-        areaKey = "Indoor2";
-      }
-
-      if (!areaKey) {
-        console.warn("Area meja tidak dikenali:", table);
-        return;
-      }
-
-      const number = String(table.table_number || "");
-
-      if (!number) {
-        console.warn("Nomor meja tidak ditemukan:", table);
-        return;
-      }
-
-      tables[areaKey].push(number);
-
-      if (
-        [
-          "occupied",
-          "booked",
-          "reserved",
-          "unavailable",
-          "terisi",
-          "dipesan"
-        ].includes(status)
-      ) {
-        occupiedTables.push(number);
-      }
-    });
-
-    Object.keys(tables).forEach(area => {
-      tables[area].sort((a, b) =>
-        a.localeCompare(b, undefined, { numeric: true })
-      );
-    });
-
-    renderTables(tableArea || "Indoor1");
-
-    console.log("Data meja berhasil dimuat dari Firebase:", tables);
-    console.log("Meja yang sedang terisi:", occupiedTables);
-
-  } catch (error) {
-    console.error("Gagal mengambil data meja dari Firebase:", error);
-    showToast("Gagal memuat data meja");
+function listenToOrderStatus(databaseId) {
+  if (unsubscribeOrderStatus) {
+    unsubscribeOrderStatus();
+    unsubscribeOrderStatus = null;
   }
+
+  if (!databaseId) return;
+
+  const orderRef = doc(db, "orders", databaseId);
+
+  previousOrderStatus = null;
+
+  unsubscribeOrderStatus = onSnapshot(
+    orderRef,
+
+    snapshot => {
+      if (!snapshot.exists()) return;
+
+      const data = snapshot.data();
+      const newStatus = data.status || "Status tidak diketahui";
+
+      // Perbarui status pada tampilan konfirmasi
+      const statusElement = document.getElementById("orderStatusText");
+
+      if (statusElement) {
+        statusElement.textContent = newStatus;
+      }
+
+      // Perbarui salinan pesanan di browser
+      const savedOrders = JSON.parse(
+        localStorage.getItem("bluegoldOrders") || "[]"
+      );
+
+      const updatedOrders = savedOrders.map(order => {
+        if (order.databaseId === databaseId) {
+          return {
+            ...order,
+            status: newStatus
+          };
+        }
+
+        return order;
+      });
+
+      localStorage.setItem(
+        "bluegoldOrders",
+        JSON.stringify(updatedOrders)
+      );
+
+      // Mulai memantau status pesanan secara realtime
+      listenToOrderStatus(order.databaseId);
+
+      // Beri tahu pelanggan ketika status berubah
+      if (
+        previousOrderStatus !== null &&
+        previousOrderStatus !== newStatus
+      ) {
+        showToast(`Status pesanan diperbarui: ${newStatus}`);
+      }
+
+      previousOrderStatus = newStatus;
+
+      console.log("Status pesanan realtime:", newStatus);
+    },
+
+    error => {
+      console.error("Gagal memantau status pesanan:", error);
+    }
+  );
 }
 
 // =============================================
@@ -1491,9 +1478,12 @@ function updateSmokingIndicator(area) {
 // RENDER MEJA
 // =============================================
 
-function renderTables(area) {
+function renderTables(area, preserveSelection = false) {
   tableArea = area;
-  selectedTable = "";
+
+  if (!preserveSelection) {
+    selectedTable = "";
+  }
 
   const currentAreaName = areaNames[area] || area;
 
@@ -1507,8 +1497,11 @@ function renderTables(area) {
 
   updateSmokingIndicator(area);
 
-  selectedTableText.textContent = "BELUM ADA MEJA YANG DIPILIH";
-  confirmTableBtn.disabled = true;
+  selectedTableText.textContent = selectedTable
+    ? `Meja ${selectedTable} · ${currentAreaName}`
+    : "BELUM ADA MEJA YANG DIPILIH";
+
+  confirmTableBtn.disabled = !selectedTable;
   tableGrid.innerHTML = "";
 
   const areaTables = tables[area] || [];
@@ -1523,11 +1516,18 @@ function renderTables(area) {
   }
 
   areaTables.forEach(number => {
-    const occupied = occupiedTables.includes(number);
+    const occupied = occupiedTables.includes(`${area}:${number}`);
 
     const button = document.createElement("button");
+
     button.type = "button";
-    button.className = "table-seat " + (occupied ? "occupied" : "available");
+    button.className = "table-seat " +
+      (occupied ? "occupied" : "available");
+
+    if (!occupied && selectedTable === number) {
+      button.classList.add("selected");
+    }
+
     button.disabled = occupied;
 
     button.innerHTML = `
@@ -1638,5 +1638,17 @@ loadTablesFromFirebase();
 document.querySelectorAll(".area-btn").forEach(btn => {
   btn.classList.toggle("active", btn.dataset.area === "Indoor1");
 });
+// Pulihkan pemantauan pesanan terakhir
+const savedOrders = JSON.parse(
+  localStorage.getItem("bluegoldOrders") || "[]"
+);
+
+if (savedOrders.length > 0) {
+  const latestOrder = savedOrders[savedOrders.length - 1];
+
+  if (latestOrder.databaseId) {
+    listenToOrderStatus(latestOrder.databaseId);
+  }
+}
 
 console.log("PASEBANAN Coffee siap!");
