@@ -25,7 +25,7 @@ export const auth = getAuth(app);
 export const db = getFirestore(app);
 
 export const ADMIN_UID = "Lm4oV1zCEYZusByDy2ZPCTazqWr1";
-export const ADMIN_EMAIL = "sistem.informasi@anak.uii";
+export const ADMIN_EMAIL = "sistem.informasi@anak.uii.baik";
 
 export function isAdmin(user) {
   return Boolean(
