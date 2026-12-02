@@ -1234,7 +1234,7 @@ document.getElementById("checkoutForm").addEventListener("submit", async e => {
   `;
 
   try {
-    await saveOrderToSupabase(order);
+    await saveOrderToFirebase(order);
 
     // Simpan salinan lokal setelah seluruh data berhasil masuk
     const orders = JSON.parse(
@@ -1375,23 +1375,90 @@ const areaNames = {
 // MENGAMBIL DATA MEJA DARI SUPABASE
 // =============================================
 
-async function loadTablesFromSupabase() {
-  if (typeof supabaseClient === "undefined" || !supabaseClient) {
-    console.error("Supabase belum terhubung. Periksa supabase.js.");
-    showToast("Koneksi database belum tersedia");
-    return;
-  }
 
-  const { data, error } = await supabaseClient
-    .from("cafe_tables")
-    .select("table_number, area, status")
-    .order("table_number");
+async function loadTablesFromFirebase() {
+  try {
+    const snapshot = await getDocs(
+      collection(db, "cafe_tables")
+    );
 
-  if (error) {
-    console.error("Gagal mengambil data meja:", error.message);
+    tables = {
+      Indoor1: [],
+      Indoor2: [],
+      Outdoor: []
+    };
+
+    occupiedTables = [];
+
+    snapshot.forEach((document) => {
+      const table = document.data();
+
+      const area = String(table.area || "")
+        .toLowerCase()
+        .trim();
+
+      const status = String(table.status || "")
+        .toLowerCase()
+        .trim();
+
+      let areaKey = "";
+
+      if (area === "outdoor" || area.includes("outdoor")) {
+        areaKey = "Outdoor";
+      } else if (
+        area === "indoor1" ||
+        area.includes("non-smoking") ||
+        area.includes("non smoking")
+      ) {
+        areaKey = "Indoor1";
+      } else if (
+        area === "indoor2" ||
+        (area.includes("indoor") && !area.includes("non"))
+      ) {
+        areaKey = "Indoor2";
+      }
+
+      if (!areaKey) {
+        console.warn("Area meja tidak dikenali:", table);
+        return;
+      }
+
+      const number = String(table.table_number ?? "");
+
+      if (!number) return;
+
+      tables[areaKey].push(number);
+
+      if (
+        [
+          "occupied",
+          "booked",
+          "reserved",
+          "unavailable",
+          "terisi",
+          "dipesan"
+        ].includes(status)
+      ) {
+        occupiedTables.push(number);
+      }
+    });
+
+    Object.keys(tables).forEach((area) => {
+      tables[area].sort((a, b) =>
+        a.localeCompare(b, undefined, { numeric: true })
+      );
+    });
+
+    renderTables(tableArea || "Indoor1");
+
+    console.log("Data meja berhasil dimuat dari Firebase:", tables);
+    console.log("Meja yang sedang terisi:", occupiedTables);
+
+  } catch (error) {
+    console.error("Gagal mengambil data meja Firebase:", error);
     showToast("Gagal memuat data meja");
-    return;
   }
+}
 
   tables = {
     Indoor1: [],
@@ -1687,7 +1754,7 @@ renderProducts();
 renderCart();
 renderTables("Indoor1");
 
-loadTablesFromSupabase();
+loadTablesFromFirebase();
 
 document.querySelectorAll(".area-btn").forEach(btn => {
   btn.classList.toggle("active", btn.dataset.area === "Indoor1");
