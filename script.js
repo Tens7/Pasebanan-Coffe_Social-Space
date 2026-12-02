@@ -1225,8 +1225,8 @@ document.getElementById("checkoutForm").addEventListener("submit", async e => {
     payment: payment === "cashless" ? "QRIS" : "Tunai",
     total,
     status: payment === "cashless"
-      ? "Menunggu Verifikasi Pembayaran"
-      : "Pesanan Diterima",
+    ? "Menunggu Konfirmasi"
+    : "Menunggu Pembayaran",
     time: new Date().toLocaleString("id-ID")
   };
 
