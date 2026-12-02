@@ -1476,6 +1476,51 @@ function updateSmokingIndicator(area) {
   }
 }
 
+// ---------- RENDER TAMPILAN MEJA ---------- //
+
+function renderTables(area, preserveSelection = false) {
+  if (!tableGrid) return;
+
+  const areaTables = tables[area] || [];
+
+  if (areaTables.length === 0) {
+    tableGrid.innerHTML = `
+      <p class="table-empty">
+        Belum ada meja tersedia di area ini.
+      </p>
+    `;
+    return;
+  }
+
+  tableGrid.innerHTML = areaTables.map((number) => {
+    const tableId = `${area}:${number}`;
+    const isOccupied = occupiedTables.includes(tableId);
+    const isSelected = selectedTable === tableId;
+
+    return `
+      <button
+        type="button"
+        class="table-card ${isOccupied ? "occupied" : ""} ${isSelected ? "selected" : ""}"
+        data-table="${tableId}"
+        ${isOccupied ? "disabled" : ""}
+      >
+        <span class="table-icon">🪑</span>
+        <span class="table-number">${number}</span>
+        <span class="table-status">
+          ${isOccupied ? "Terisi" : "Tersedia"}
+        </span>
+      </button>
+    `;
+  }).join("");
+
+  tableGrid.querySelectorAll(".table-card:not(.occupied)").forEach((button) => {
+    button.addEventListener("click", () => {
+      selectedTable = button.dataset.table;
+      renderTables(area, true);
+    });
+  });
+}
+
 // ---------- LOAD DATA MEJA DARI FIREBASE ---------- //
 
 let unsubscribeTables = null;
