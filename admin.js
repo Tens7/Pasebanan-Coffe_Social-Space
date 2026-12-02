@@ -6,7 +6,8 @@ import {
   doc,
   updateDoc,
   serverTimestamp,
-  writeBatch
+  writeBatch,
+  getDocs
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 // =====================================
@@ -19,12 +20,11 @@ let orders = [];
 let orderItems = [];
 let payments = [];
 let tables = [];
-let loading = false;
+let unsubscribers = [];
 let toastTimer;
 
 const orderStatuses = [
   "Menunggu Konfirmasi",
-  "Menunggu Verifikasi Pembayaran",
   "Menunggu Pembayaran",
   "Pesanan Diterima",
   "Diproses",
@@ -81,17 +81,29 @@ function getDate(value) {
 }
 
 function statusClass(status = "") {
-  const value = status.toLowerCase();
+  const value = String(status).toLowerCase();
 
-  if (value === "lunas" || value === "selesai" || value === "available") {
+  if (
+    value === "lunas" ||
+    value === "selesai" ||
+    value === "available" ||
+    value === "tersedia"
+  ) {
     return "green";
   }
 
-  if (value.includes("menunggu") || value === "belum dibayar") {
+  if (
+    value.includes("menunggu") ||
+    value === "belum dibayar"
+  ) {
     return "yellow";
   }
 
-  if (value === "dibatalkan" || value === "occupied" || value === "terisi") {
+  if (
+    value === "dibatalkan" ||
+    value === "occupied" ||
+    value === "terisi"
+  ) {
     return "red";
   }
 
@@ -100,13 +112,16 @@ function statusClass(status = "") {
 
 function showToast(message) {
   const toast = $("toast");
+  if (!toast) return;
+
   toast.textContent = message;
   toast.classList.add("show");
 
   clearTimeout(toastTimer);
+
   toastTimer = setTimeout(() => {
     toast.classList.remove("show");
-  }, 2600);
+  }, 2800);
 }
 
 function getPayment(orderId) {
@@ -121,12 +136,6 @@ function getAreaName(area) {
   return areaNames[area] || area || "-";
 }
 
-// =====================================
-// REALTIME FIRESTORE
-// =====================================
-
-let unsubscribers = [];
-
 function sortOrders() {
   orders.sort((a, b) => {
     const dateA = a.created_at?.toMillis?.() || 0;
@@ -135,22 +144,31 @@ function sortOrders() {
   });
 }
 
-function renderAllData() {
-  sortOrders();
+function isPaymentPaid(orderId) {
+  return getPayment(orderId)?.status === "Lunas";
+}
 
-  renderDashboard();
-  renderOrders();
-  renderPayments();
-  renderTables();
+// =====================================
+// REALTIME FIRESTORE
+// =====================================
+
+function stopRealtimeListeners() {
+  unsubscribers.forEach(unsubscribe => unsubscribe());
+  unsubscribers = [];
 }
 
 function startRealtimeListeners() {
+  stopRealtimeListeners();
+
   const refreshButton = $("refreshOrders");
 
-  refreshButton.disabled = true;
-  refreshButton.textContent = "Menghubungkan...";
+  if (refreshButton) {
+    refreshButton.disabled = true;
+    refreshButton.textContent = "Menghubungkan...";
+  }
 
-  // PESANAN
+  let firstOrdersSnapshot = false;
+
   const ordersListener = onSnapshot(
     collection(db, "orders"),
     snapshot => {
@@ -161,17 +179,26 @@ function startRealtimeListeners() {
 
       renderAllData();
 
-      refreshButton.disabled = false;
-      refreshButton.innerHTML = "↻ <span>Refresh data</span>";
+      if (!firstOrdersSnapshot) {
+        firstOrdersSnapshot = true;
+
+        if (refreshButton) {
+          refreshButton.disabled = false;
+          refreshButton.innerHTML = '↻ <span>Refresh data</span>';
+        }
+      }
     },
     error => {
       console.error("Realtime orders gagal:", error);
-      showToast("Gagal mengambil data pesanan.");
-      refreshButton.disabled = false;
+      showToast("Gagal membaca pesanan. Periksa Firestore Rules.");
+
+      if (refreshButton) {
+        refreshButton.disabled = false;
+        refreshButton.innerHTML = '↻ <span>Refresh data</span>';
+      }
     }
   );
 
-  // DETAIL MENU
   const itemsListener = onSnapshot(
     collection(db, "order_items"),
     snapshot => {
@@ -184,11 +211,10 @@ function startRealtimeListeners() {
     },
     error => {
       console.error("Realtime order_items gagal:", error);
-      showToast("Gagal mengambil detail pesanan.");
+      showToast("Gagal membaca detail menu.");
     }
   );
 
-  // PEMBAYARAN
   const paymentsListener = onSnapshot(
     collection(db, "payments"),
     snapshot => {
@@ -201,11 +227,10 @@ function startRealtimeListeners() {
     },
     error => {
       console.error("Realtime payments gagal:", error);
-      showToast("Gagal mengambil data pembayaran.");
+      showToast("Gagal membaca data pembayaran.");
     }
   );
 
-  // MEJA
   const tablesListener = onSnapshot(
     collection(db, "cafe_tables"),
     snapshot => {
@@ -218,7 +243,7 @@ function startRealtimeListeners() {
     },
     error => {
       console.error("Realtime meja gagal:", error);
-      showToast("Gagal mengambil data meja.");
+      showToast("Gagal membaca data meja.");
     }
   );
 
@@ -230,10 +255,69 @@ function startRealtimeListeners() {
   ];
 }
 
-// Tombol refresh hanya untuk menggambar ulang data terbaru
-function refreshAdminData() {
-  renderAllData();
-  showToast("Data sudah diperbarui otomatis melalui Firebase.");
+// Refresh mengambil ulang data dari Firestore.
+// Listener real-time tetap aktif setelah refresh selesai.
+async function refreshAdminData() {
+  const button = $("refreshOrders");
+
+  try {
+    button.disabled = true;
+    button.innerHTML = "Memuat...";
+
+    const [
+      ordersSnapshot,
+      itemsSnapshot,
+      paymentsSnapshot,
+      tablesSnapshot
+    ] = await Promise.all([
+      getDocs(collection(db, "orders")),
+      getDocs(collection(db, "order_items")),
+      getDocs(collection(db, "payments")),
+      getDocs(collection(db, "cafe_tables"))
+    ]);
+
+    orders = ordersSnapshot.docs.map(item => ({
+      id: item.id,
+      ...item.data()
+    }));
+
+    orderItems = itemsSnapshot.docs.map(item => ({
+      id: item.id,
+      ...item.data()
+    }));
+
+    payments = paymentsSnapshot.docs.map(item => ({
+      id: item.id,
+      ...item.data()
+    }));
+
+    tables = tablesSnapshot.docs.map(item => ({
+      id: item.id,
+      ...item.data()
+    }));
+
+    renderAllData();
+    showToast("Data berhasil diperbarui.");
+  } catch (error) {
+    console.error("Refresh data gagal:", error);
+    showToast("Gagal memperbarui data. Periksa koneksi dan Rules.");
+  } finally {
+    button.disabled = false;
+    button.innerHTML = '↻ <span>Refresh data</span>';
+  }
+}
+
+// =====================================
+// RENDER SEMUA DATA
+// =====================================
+
+function renderAllData() {
+  sortOrders();
+
+  renderDashboard();
+  renderOrders();
+  renderPayments();
+  renderTables();
 }
 
 // =====================================
@@ -247,7 +331,9 @@ function renderDashboard() {
 
   const revenue = payments
     .filter(payment => payment.status === "Lunas")
-    .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    .reduce((sum, payment) => {
+      return sum + Number(payment.amount || 0);
+    }, 0);
 
   const availableTables = tables.filter(table =>
     ["available", "tersedia"].includes(
@@ -260,13 +346,10 @@ function renderDashboard() {
   $("totalPayments").textContent = rupiah(revenue);
   $("availableTables").textContent = availableTables;
 
-  $("orderBadge").textContent = orders.filter(order =>
-    !["Selesai", "Dibatalkan"].includes(order.status)
-  ).length;
+  $("orderBadge").textContent = activeOrders.length;
 
   $("recentOrders").innerHTML = renderOrderTable(
-    orders.slice(0, 6),
-    true
+    orders.slice(0, 6)
   );
 }
 
@@ -274,7 +357,7 @@ function renderDashboard() {
 // TABEL PESANAN
 // =====================================
 
-function renderOrderTable(data, compact = false) {
+function renderOrderTable(data) {
   if (!data.length) {
     return '<div class="empty-state">Belum ada pesanan masuk.</div>';
   }
@@ -287,26 +370,53 @@ function renderOrderTable(data, compact = false) {
           <th>PELANGGAN</th>
           <th>MEJA</th>
           <th>TOTAL</th>
-          <th>STATUS</th>
+          <th>STATUS PESANAN</th>
           <th>AKSI</th>
         </tr>
       </thead>
+
       <tbody>
         ${data.map(order => `
           <tr>
-            <td><strong>${escapeHTML(order.order_number || order.id)}</strong></td>
+            <td>
+              <strong>${escapeHTML(order.order_number || order.id)}</strong>
+            </td>
+
             <td>${escapeHTML(order.customer_name || "-")}</td>
-            <td>${escapeHTML(order.table_number || "-")}<br>
+
+            <td>
+              ${escapeHTML(order.table_number || "-")}<br>
               <small>${escapeHTML(getAreaName(order.area))}</small>
             </td>
+
             <td>${rupiah(order.total)}</td>
+
             <td>
               <span class="status ${statusClass(order.status)}">
                 ${escapeHTML(order.status || "-")}
               </span>
+
+              <select
+                class="status-select"
+                data-order-status="${escapeHTML(order.id)}"
+                aria-label="Ubah status pesanan"
+              >
+                ${orderStatuses.map(status => `
+                  <option
+                    value="${escapeHTML(status)}"
+                    ${order.status === status ? "selected" : ""}
+                  >
+                    ${escapeHTML(status)}
+                  </option>
+                `).join("")}
+              </select>
             </td>
+
             <td>
-              <button class="detail-button" data-detail="${escapeHTML(order.id)}">
+              <button
+                class="detail-button"
+                data-detail="${escapeHTML(order.id)}"
+              >
                 Detail
               </button>
             </td>
@@ -338,30 +448,37 @@ function openOrderDetail(orderId) {
         <small>Nomor pesanan</small>
         <strong>${escapeHTML(order.order_number || order.id)}</strong>
       </div>
+
       <div class="detail-box">
         <small>Nama pelanggan</small>
         <strong>${escapeHTML(order.customer_name || "-")}</strong>
       </div>
+
       <div class="detail-box">
         <small>Nomor meja</small>
         <strong>${escapeHTML(order.table_number || "-")}</strong>
       </div>
+
       <div class="detail-box">
         <small>Area</small>
         <strong>${escapeHTML(getAreaName(order.area))}</strong>
       </div>
+
       <div class="detail-box">
         <small>Metode pembayaran</small>
         <strong>${escapeHTML(order.payment_method || "-")}</strong>
       </div>
+
       <div class="detail-box">
         <small>Status pembayaran</small>
         <strong>${escapeHTML(payment?.status || "-")}</strong>
       </div>
+
       <div class="detail-box">
         <small>Status pesanan</small>
         <strong>${escapeHTML(order.status || "-")}</strong>
       </div>
+
       <div class="detail-box">
         <small>Waktu pesanan</small>
         <strong>${escapeHTML(getDate(order.created_at))}</strong>
@@ -371,23 +488,34 @@ function openOrderDetail(orderId) {
     <div class="detail-items">
       <h3>Menu yang dipesan</h3>
 
-      ${items.length ? items.map(item => {
-        const customizations = Array.isArray(item.customizations)
-          ? item.customizations.join(", ")
-          : String(item.customizations || "-");
+      ${
+        items.length
+          ? items.map(item => {
+              const customizations = Array.isArray(item.customizations)
+                ? item.customizations.join(", ")
+                : String(item.customizations || "-");
 
-        return `
-          <div class="detail-item">
-            <strong>${escapeHTML(item.product_name || "Menu")} × ${Number(item.quantity || 0)}</strong>
-            <span style="float:right">${rupiah(item.subtotal)}</span>
-            <small>
-              Harga satuan: ${rupiah(item.price)}<br>
-              Pilihan: ${escapeHTML(customizations || "-")}<br>
-              Catatan: ${escapeHTML(item.item_note || "-")}
-            </small>
-          </div>
-        `;
-      }).join("") : '<div class="empty-state">Detail menu tidak ditemukan.</div>'}
+              return `
+                <div class="detail-item">
+                  <strong>
+                    ${escapeHTML(item.product_name || "Menu")}
+                    × ${Number(item.quantity || 0)}
+                  </strong>
+
+                  <span style="float:right">
+                    ${rupiah(item.subtotal)}
+                  </span>
+
+                  <small>
+                    Harga satuan: ${rupiah(item.price)}<br>
+                    Pilihan: ${escapeHTML(customizations || "-")}<br>
+                    Catatan: ${escapeHTML(item.item_note || "-")}
+                  </small>
+                </div>
+              `;
+            }).join("")
+          : '<div class="empty-state">Detail menu belum ditemukan.</div>'
+      }
 
       <div class="detail-total">
         <span>Total pembayaran</span>
@@ -410,25 +538,28 @@ function openOrderDetail(orderId) {
 
 async function updateOrderStatus(orderId, newStatus) {
   const order = orders.find(item => item.id === orderId);
+
   if (!order || !orderStatuses.includes(newStatus)) return;
 
-  const payment = getPayment(orderId);
-
   const requiresPaid = [
+    "Pesanan Diterima",
     "Diproses",
     "Siap Diambil",
     "Selesai"
   ].includes(newStatus);
 
-  if (
-    requiresPaid &&
-    order.payment_method === "QRIS" &&
-    payment?.status !== "Lunas"
-  ) {
-    showToast("Verifikasi pembayaran QRIS terlebih dahulu.");
-    renderOrders();
+  if (requiresPaid && !isPaymentPaid(orderId)) {
+    showToast(
+      order.payment_method === "QRIS"
+        ? "Verifikasi pembayaran QRIS terlebih dahulu."
+        : "Konfirmasi pembayaran tunai terlebih dahulu."
+    );
+
+    renderAllData();
     return;
   }
+
+  if (order.status === newStatus) return;
 
   try {
     await updateDoc(doc(db, "orders", orderId), {
@@ -436,13 +567,11 @@ async function updateOrderStatus(orderId, newStatus) {
       updated_at: serverTimestamp()
     });
 
-    order.status = newStatus;
-    renderDashboard();
-    renderOrders();
     showToast("Status pesanan berhasil diperbarui.");
   } catch (error) {
-    console.error("Update status gagal:", error);
-    showToast("Gagal mengubah status pesanan.");
+    console.error("Update status pesanan gagal:", error);
+    showToast("Gagal mengubah status pesanan. Periksa Firestore Rules.");
+    renderAllData();
   }
 }
 
@@ -469,30 +598,62 @@ function renderPayments() {
           <th>AKSI</th>
         </tr>
       </thead>
+
       <tbody>
         ${payments.map(payment => {
-          const order = orders.find(item => item.id === payment.order_id);
+          const order = orders.find(item =>
+            item.id === payment.order_id
+          );
+
+          let action = "";
+
+          if (payment.status === "Lunas") {
+            action = '<span class="status green">Terverifikasi</span>';
+          } else if (payment.payment_method === "QRIS") {
+            action = `
+              <button
+                class="verify-button"
+                data-payment-action="verify"
+                data-payment="${escapeHTML(payment.id)}"
+              >
+                Verifikasi QRIS
+              </button>
+            `;
+          } else if (payment.payment_method === "Tunai") {
+            action = `
+              <button
+                class="cash-button"
+                data-payment-action="cash"
+                data-payment="${escapeHTML(payment.id)}"
+              >
+                Konfirmasi Tunai
+              </button>
+            `;
+          } else {
+            action = '<span class="status yellow">Perlu diperiksa</span>';
+          }
 
           return `
             <tr>
-              <td><strong>${escapeHTML(order?.order_number || payment.order_id || "-")}</strong></td>
+              <td>
+                <strong>
+                  ${escapeHTML(order?.order_number || payment.order_id || "-")}
+                </strong>
+              </td>
+
               <td>${escapeHTML(payment.payment_method || "-")}</td>
+
               <td>${rupiah(payment.amount)}</td>
+
               <td>
                 <span class="status ${statusClass(payment.status)}">
                   ${escapeHTML(payment.status || "-")}
                 </span>
               </td>
+
               <td>${escapeHTML(getDate(payment.created_at))}</td>
-              <td>
-                ${
-                  payment.status === "Lunas"
-                    ? '<span class="status green">Terverifikasi</span>'
-                    : payment.payment_method === "QRIS"
-                      ? `<button class="verify-button" data-verify="${escapeHTML(payment.id)}">Verifikasi</button>`
-                      : '<span class="status yellow">Tunai di kasir</span>'
-                }
-              </td>
+
+              <td>${action}</td>
             </tr>
           `;
         }).join("")}
@@ -501,20 +662,28 @@ function renderPayments() {
   `;
 }
 
-async function verifyPayment(paymentId) {
+// =====================================
+// KONFIRMASI PEMBAYARAN
+// =====================================
+
+async function confirmPayment(paymentId) {
   const payment = payments.find(item => item.id === paymentId);
+
   if (!payment || payment.status === "Lunas") return;
 
-  if (payment.payment_method !== "QRIS") {
-    showToast("Pembayaran tunai perlu dikonfirmasi saat diterima kasir.");
+  const isQRIS = payment.payment_method === "QRIS";
+  const isCash = payment.payment_method === "Tunai";
+
+  if (!isQRIS && !isCash) {
+    showToast("Metode pembayaran tidak dikenali.");
     return;
   }
 
-  const confirmed = confirm(
-    "Pastikan pembayaran QRIS sudah diterima. Verifikasi pembayaran ini?"
-  );
+  const message = isQRIS
+    ? "Pastikan pembayaran QRIS sudah diterima. Verifikasi pembayaran ini?"
+    : "Pastikan uang tunai sudah diterima kasir. Konfirmasi pembayaran ini?";
 
-  if (!confirmed) return;
+  if (!confirm(message)) return;
 
   try {
     const batch = writeBatch(db);
@@ -524,13 +693,18 @@ async function verifyPayment(paymentId) {
       verified_at: serverTimestamp()
     });
 
-    const order = orders.find(item => item.id === payment.order_id);
+    const order = orders.find(item =>
+      item.id === payment.order_id
+    );
 
     if (order) {
-      const nextStatus = [
+      const initialStatuses = [
+        "Menunggu Konfirmasi",
         "Menunggu Verifikasi Pembayaran",
         "Menunggu Pembayaran"
-      ].includes(order.status)
+      ];
+
+      const nextStatus = initialStatuses.includes(order.status)
         ? "Pesanan Diterima"
         : order.status;
 
@@ -542,11 +716,14 @@ async function verifyPayment(paymentId) {
 
     await batch.commit();
 
-    showToast("Pembayaran berhasil diverifikasi.");
-
+    showToast(
+      isQRIS
+        ? "Pembayaran QRIS berhasil diverifikasi."
+        : "Pembayaran tunai berhasil dikonfirmasi."
+    );
   } catch (error) {
-    console.error("Verifikasi pembayaran gagal:", error);
-    showToast("Gagal memverifikasi pembayaran.");
+    console.error("Konfirmasi pembayaran gagal:", error);
+    showToast("Gagal mengonfirmasi pembayaran. Periksa Firestore Rules.");
   }
 }
 
@@ -566,32 +743,58 @@ function renderTables() {
 
         ${
           areaTables.length
-            ? `<div class="table-cards">
+            ? `
+              <div class="table-cards">
                 ${areaTables.map(table => {
-                  const status = String(table.status || "available").toLowerCase();
+                  const status = String(
+                    table.status || "available"
+                  ).toLowerCase();
+
                   const occupied = [
-                    "occupied", "booked", "reserved",
-                    "unavailable", "terisi", "dipesan"
+                    "occupied",
+                    "booked",
+                    "reserved",
+                    "unavailable",
+                    "terisi",
+                    "dipesan"
                   ].includes(status);
 
                   return `
                     <div class="table-card">
                       <div>
-                        <strong>Meja ${escapeHTML(table.table_number || "-")}</strong><br>
+                        <strong>
+                          Meja ${escapeHTML(table.table_number || "-")}
+                        </strong>
+                        <br>
+
                         <span class="status ${occupied ? "red" : "green"}">
                           ${occupied ? "Terisi" : "Tersedia"}
                         </span>
                       </div>
 
-                      <select class="table-status-select"
-                        data-table="${escapeHTML(table.id)}">
-                        <option value="available" ${!occupied ? "selected" : ""}>Tersedia</option>
-                        <option value="occupied" ${occupied ? "selected" : ""}>Terisi</option>
+                      <select
+                        class="table-status-select"
+                        data-table="${escapeHTML(table.id)}"
+                      >
+                        <option
+                          value="available"
+                          ${!occupied ? "selected" : ""}
+                        >
+                          Tersedia
+                        </option>
+
+                        <option
+                          value="occupied"
+                          ${occupied ? "selected" : ""}
+                        >
+                          Terisi
+                        </option>
                       </select>
                     </div>
                   `;
                 }).join("")}
-              </div>`
+              </div>
+            `
             : '<div class="empty-state">Belum ada meja di area ini.</div>'
         }
       </div>
@@ -601,6 +804,7 @@ function renderTables() {
 
 async function updateTableStatus(tableId, status) {
   const table = tables.find(item => item.id === tableId);
+
   if (!table) return;
 
   try {
@@ -609,13 +813,10 @@ async function updateTableStatus(tableId, status) {
       updated_at: serverTimestamp()
     });
 
-    table.status = status;
-    renderDashboard();
-    renderTables();
     showToast("Status meja berhasil diperbarui.");
   } catch (error) {
     console.error("Update meja gagal:", error);
-    showToast("Gagal mengubah status meja.");
+    showToast("Gagal mengubah status meja. Periksa Firestore Rules.");
     renderTables();
   }
 }
@@ -626,11 +827,17 @@ async function updateTableStatus(tableId, status) {
 
 function showPage(pageName) {
   document.querySelectorAll(".page").forEach(page => {
-    page.classList.toggle("active", page.id === `page-${pageName}`);
+    page.classList.toggle(
+      "active",
+      page.id === `page-${pageName}`
+    );
   });
 
   document.querySelectorAll(".nav-item").forEach(button => {
-    button.classList.toggle("active", button.dataset.page === pageName);
+    button.classList.toggle(
+      "active",
+      button.dataset.page === pageName
+    );
   });
 
   const titles = {
@@ -644,36 +851,76 @@ function showPage(pageName) {
 }
 
 document.querySelectorAll("[data-page]").forEach(button => {
-  button.addEventListener("click", () => showPage(button.dataset.page));
+  button.addEventListener("click", () => {
+    showPage(button.dataset.page);
+  });
 });
 
 document.querySelectorAll("[data-goto]").forEach(button => {
-  button.addEventListener("click", () => showPage(button.dataset.goto));
+  button.addEventListener("click", () => {
+    showPage(button.dataset.goto);
+  });
 });
 
 // =====================================
-// EVENT DELEGATION
+// EVENT PESANAN
 // =====================================
 
-$("allOrders").addEventListener("click", event => {
+function handleOrderClick(event) {
   const button = event.target.closest("[data-detail]");
-  if (button) openOrderDetail(button.dataset.detail);
-});
 
-$("recentOrders").addEventListener("click", event => {
-  const button = event.target.closest("[data-detail]");
-  if (button) openOrderDetail(button.dataset.detail);
-});
+  if (button) {
+    openOrderDetail(button.dataset.detail);
+  }
+}
+
+function handleOrderChange(event) {
+  const select = event.target.closest("[data-order-status]");
+
+  if (select) {
+    updateOrderStatus(
+      select.dataset.orderStatus,
+      select.value
+    );
+  }
+}
+
+$("allOrders").addEventListener("click", handleOrderClick);
+$("recentOrders").addEventListener("click", handleOrderClick);
+
+$("allOrders").addEventListener("change", handleOrderChange);
+$("recentOrders").addEventListener("change", handleOrderChange);
+
+// =====================================
+// EVENT PEMBAYARAN
+// =====================================
 
 $("allPayments").addEventListener("click", event => {
-  const button = event.target.closest("[data-verify]");
-  if (button) verifyPayment(button.dataset.verify);
+  const button = event.target.closest("[data-payment-action]");
+
+  if (!button) return;
+
+  confirmPayment(button.dataset.payment);
 });
+
+// =====================================
+// EVENT MANAJEMEN MEJA
+// =====================================
 
 $("tableManagement").addEventListener("change", event => {
   const select = event.target.closest("[data-table]");
-  if (select) updateTableStatus(select.dataset.table, select.value);
+
+  if (select) {
+    updateTableStatus(
+      select.dataset.table,
+      select.value
+    );
+  }
 });
+
+// =====================================
+// MODAL DETAIL
+// =====================================
 
 $("closeDetail").addEventListener("click", () => {
   $("detailModal").classList.remove("open");
@@ -684,6 +931,10 @@ $("detailModal").addEventListener("click", event => {
     $("detailModal").classList.remove("open");
   }
 });
+
+// =====================================
+// REFRESH
+// =====================================
 
 $("refreshOrders").addEventListener("click", refreshAdminData);
 
@@ -698,5 +949,5 @@ function startAdmin() {
 startAdmin();
 
 window.addEventListener("beforeunload", () => {
-  unsubscribers.forEach(unsubscribe => unsubscribe());
+  stopRealtimeListeners();
 });
