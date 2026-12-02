@@ -1123,80 +1123,61 @@ document.querySelectorAll('input[name="payment"]').forEach(input => {
 });
 
 // =============================================
-// SIMPAN PESANAN KE SUPABASE
+// SIMPAN PESANAN KE FIREBASE
 // =============================================
 
-async function saveOrderToSupabase(order) {
-  if (
-    typeof supabaseClient === "undefined" ||
-    !supabaseClient
-  ) {
-    throw new Error("Koneksi Supabase belum tersedia. Periksa supabase.js.");
-  }
+async function saveOrderToFirebase(order) {
+  const batch = writeBatch(db);
 
-  // 1. Simpan data utama pesanan
-  const { error: orderError } = await supabaseClient
-    .from("orders")
-    .insert({
-      id: order.databaseId,
-      order_number: order.orderNumber,
-      customer_name: order.customer,
-      total: order.total,
-      table_number: order.table,
-      area: order.area,
-      order_note: order.note,
-      status: order.status
-    });
+  // Data utama pesanan
+  const orderRef = doc(db, "orders", order.databaseId);
 
-  if (orderError) {
-    throw new Error("Gagal menyimpan pesanan: " + orderError.message);
-  }
+  batch.set(orderRef, {
+    order_number: order.orderNumber,
+    customer_name: order.customer,
+    total: order.total,
+    table_number: order.table,
+    area: order.area,
+    order_note: order.note,
+    payment_method: order.payment,
+    status: order.status,
+    created_at: serverTimestamp(),
+    updated_at: serverTimestamp()
+  });
 
-  // 2. Simpan detail setiap menu yang dipesan
-  const orderItems = order.items.map(item => ({
-    order_id: order.databaseId,
-    menu_item_id: null,
-    product_name: item.name,
-    quantity: item.quantity,
-    price: item.unitPrice,
-    subtotal: item.unitPrice * item.quantity,
-    customizations: item.toppings || [],
-    item_note: item.notes || ""
-  }));
+  // Detail menu yang dipesan
+  order.items.forEach(item => {
+    const itemRef = doc(collection(db, "order_items"));
 
-  const { error: itemsError } = await supabaseClient
-    .from("order_items")
-    .insert(orderItems);
-
-  if (itemsError) {
-    console.error("Detail pesanan gagal disimpan:", itemsError);
-
-    throw new Error(
-      "Pesanan utama sudah tersimpan, tetapi detail menu gagal disimpan: " +
-      itemsError.message
-    );
-  }
-
-  // 3. Simpan informasi pembayaran
-  const { error: paymentError } = await supabaseClient
-    .from("payments")
-    .insert({
+    batch.set(itemRef, {
       order_id: order.databaseId,
-      payment_method: order.payment,
-      amount: order.total,
-      status: order.payment === "QRIS"
-        ? "Menunggu Verifikasi"
-        : "Belum Dibayar"
+      menu_item_id: null,
+      product_name: item.name,
+      quantity: item.quantity,
+      price: item.unitPrice,
+      subtotal: item.unitPrice * item.quantity,
+      customizations: item.toppings || [],
+      item_note: item.notes || "",
+      created_at: serverTimestamp()
     });
+  });
 
-  if (paymentError) {
-    console.error("Data pembayaran gagal disimpan:", paymentError);
+  // Informasi pembayaran
+  const paymentRef = doc(db, "payments", order.databaseId);
 
-    throw new Error(
-      "Pesanan dan detail menu sudah tersimpan, tetapi data pembayaran gagal: " +
-      paymentError.message
-    );
-  }
+  batch.set(paymentRef, {
+    order_id: order.databaseId,
+    payment_method: order.payment,
+    amount: order.total,
+    status: order.payment === "QRIS"
+      ? "Menunggu Verifikasi"
+      : "Belum Dibayar",
+    created_at: serverTimestamp(),
+    verified_at: null
+  });
+
+  // Simpan semua data secara bersamaan
+  await batch.commit();
 
   return true;
 }
@@ -1205,8 +1186,12 @@ async function saveOrderToSupabase(order) {
 // SUBMIT PESANAN
 // =============================================
 
+let isSubmittingOrder = false;
+
 document.getElementById("checkoutForm").addEventListener("submit", async e => {
   e.preventDefault();
+
+  if (isSubmittingOrder) return;
 
   if (!tableNumber || !cart.length) {
     showToast("Pilih meja dan isi keranjang terlebih dahulu");
@@ -1222,15 +1207,6 @@ document.getElementById("checkoutForm").addEventListener("submit", async e => {
 
   if (!customer || !payment) {
     showToast("Lengkapi data pesanan terlebih dahulu");
-    return;
-  }
-
-  if (
-    typeof supabaseClient === "undefined" ||
-    !supabaseClient
-  ) {
-    showToast("Koneksi database belum tersedia");
-    console.error("Supabase client tidak ditemukan.");
     return;
   }
 
@@ -1256,16 +1232,18 @@ document.getElementById("checkoutForm").addEventListener("submit", async e => {
 
   const originalButtonHTML = submitPaymentBtn.innerHTML;
 
+  isSubmittingOrder = true;
   submitPaymentBtn.disabled = true;
+
   submitPaymentBtn.innerHTML = `
     <i class="fa-solid fa-spinner fa-spin"></i>
     Menyimpan Pesanan...
   `;
 
   try {
-    await saveOrderToSupabase(order);
+    await saveOrderToFirebase(order);
 
-    // Simpan salinan lokal setelah seluruh data berhasil masuk
+    // Simpan salinan pesanan di browser
     const orders = JSON.parse(
       localStorage.getItem("bluegoldOrders") || "[]"
     );
@@ -1289,7 +1267,7 @@ document.getElementById("checkoutForm").addEventListener("submit", async e => {
       JSON.stringify(orders)
     );
 
-    // Tampilkan konfirmasi
+    // Tampilkan konfirmasi pesanan
     checkoutModal.classList.remove("open");
 
     document.getElementById("orderNumber").textContent =
@@ -1311,27 +1289,21 @@ document.getElementById("checkoutForm").addEventListener("submit", async e => {
     showToast("Pesanan berhasil disimpan!");
 
   } catch (error) {
-    console.error("Checkout error:", error);
+    console.error("Firebase checkout error:", error);
 
     alert(
-      "Pesanan belum berhasil diproses.\n\n" +
+      "Pesanan belum berhasil disimpan.\n\n" +
       error.message +
-      "\n\nSilakan hubungi kasir sebelum mencoba mengirim ulang agar tidak terjadi pesanan ganda."
+      "\n\nPeriksa koneksi dan pengaturan Firebase sebelum mencoba kembali."
     );
 
   } finally {
+    isSubmittingOrder = false;
     submitPaymentBtn.disabled = false;
 
-    const selectedPayment = document.querySelector(
-      'input[name="payment"]:checked'
-    )?.value;
+    updateQrisPayment();
 
-    if (selectedPayment === "cashless") {
-      submitPaymentBtn.innerHTML = `
-        Saya Sudah Membayar
-        <i class="fa-solid fa-check"></i>
-      `;
-    } else {
+    if (!document.querySelector('input[name="payment"]:checked')) {
       submitPaymentBtn.innerHTML = originalButtonHTML;
     }
   }
@@ -1401,172 +1373,91 @@ const areaNames = {
 };
 
 // =============================================
-// MENGAMBIL DATA MEJA DARI SUPABASE
+// MENGAMBIL DATA MEJA DARI FIREBASE
 // =============================================
 
-async function loadTablesFromSupabase() {
-  if (typeof supabaseClient === "undefined" || !supabaseClient) {
-    console.error("Supabase belum terhubung. Periksa supabase.js.");
-    showToast("Koneksi database belum tersedia");
-    return;
-  }
+async function loadTablesFromFirebase() {
+  try {
+    const snapshot = await getDocs(collection(db, "cafe_tables"));
 
-  const { data, error } = await supabaseClient
-    .from("cafe_tables")
-    .select("table_number, area, status")
-    .order("table_number");
+    tables = {
+      Indoor1: [],
+      Indoor2: [],
+      Outdoor: []
+    };
 
-  if (error) {
-    console.error("Gagal mengambil data meja:", error.message);
+    occupiedTables = [];
+
+    snapshot.forEach(tableDoc => {
+      const table = tableDoc.data();
+
+      const area = String(table.area || "")
+        .toLowerCase()
+        .trim();
+
+      const status = String(table.status || "")
+        .toLowerCase()
+        .trim();
+
+      let areaKey = "";
+
+      if (area === "outdoor" || area.includes("outdoor")) {
+        areaKey = "Outdoor";
+      } else if (
+        area === "indoor1" ||
+        area.includes("non-smoking") ||
+        area.includes("non smoking")
+      ) {
+        areaKey = "Indoor1";
+      } else if (
+        area === "indoor2" ||
+        (area.includes("indoor") && !area.includes("non"))
+      ) {
+        areaKey = "Indoor2";
+      }
+
+      if (!areaKey) {
+        console.warn("Area meja tidak dikenali:", table);
+        return;
+      }
+
+      const number = String(table.table_number || "");
+
+      if (!number) {
+        console.warn("Nomor meja tidak ditemukan:", table);
+        return;
+      }
+
+      tables[areaKey].push(number);
+
+      if (
+        [
+          "occupied",
+          "booked",
+          "reserved",
+          "unavailable",
+          "terisi",
+          "dipesan"
+        ].includes(status)
+      ) {
+        occupiedTables.push(number);
+      }
+    });
+
+    Object.keys(tables).forEach(area => {
+      tables[area].sort((a, b) =>
+        a.localeCompare(b, undefined, { numeric: true })
+      );
+    });
+
+    renderTables(tableArea || "Indoor1");
+
+    console.log("Data meja berhasil dimuat dari Firebase:", tables);
+    console.log("Meja yang sedang terisi:", occupiedTables);
+
+  } catch (error) {
+    console.error("Gagal mengambil data meja dari Firebase:", error);
     showToast("Gagal memuat data meja");
-    return;
-  }
-
-  tables = {
-    Indoor1: [],
-    Indoor2: [],
-    Outdoor: []
-  };
-
-  occupiedTables = [];
-
-  data.forEach(table => {
-    const area = String(table.area || "").toLowerCase().trim();
-    const status = String(table.status || "").toLowerCase().trim();
-
-    let areaKey = "";
-
-    if (area === "outdoor" || area.includes("outdoor")) {
-      areaKey = "Outdoor";
-    } else if (
-      area === "indoor1" ||
-      area.includes("non-smoking") ||
-      area.includes("non smoking")
-    ) {
-      areaKey = "Indoor1";
-    } else if (
-      area === "indoor2" ||
-      (area.includes("indoor") && !area.includes("non"))
-    ) {
-      areaKey = "Indoor2";
-    }
-
-    if (!areaKey) {
-      console.warn("Area meja tidak dikenali:", table);
-      return;
-    }
-
-    const number = String(table.table_number);
-
-    tables[areaKey].push(number);
-
-    if (
-      ["occupied", "booked", "reserved", "unavailable", "terisi", "dipesan"].includes(status)
-    ) {
-      occupiedTables.push(number);
-    }
-  });
-
-  Object.keys(tables).forEach(area => {
-    tables[area].sort((a, b) =>
-      a.localeCompare(b, undefined, { numeric: true })
-    );
-  });
-
-  renderTables(tableArea || "Indoor1");
-
-  console.log("Data meja berhasil dimuat dari Supabase:", tables);
-  console.log("Meja yang sedang terisi:", occupiedTables);
-}
-
-// =============================================
-// SMOKING INDICATOR
-// =============================================
-
-(function injectSmokingStyle() {
-  if (document.getElementById("smokingIndicatorStyle")) return;
-
-  const style = document.createElement("style");
-  style.id = "smokingIndicatorStyle";
-
-  style.textContent = `
-    .smoking-info {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 9px;
-      width: fit-content;
-      max-width: 100%;
-      margin: 18px auto 22px;
-      padding: 10px 18px;
-      border-radius: 30px;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 1.2px;
-      background: var(--surface-2);
-      color: var(--text);
-    }
-
-    .smoking-info i {
-      font-size: 15px;
-    }
-
-    .smoking-info.non-smoking {
-      color: #25845a;
-      background: rgba(37, 132, 90, 0.10);
-    }
-
-    .smoking-info.smoking {
-      color: #c17a38;
-      background: rgba(193, 122, 56, 0.12);
-    }
-
-    body.dark .smoking-info.non-smoking {
-      color: #67d6a0;
-      background: rgba(37, 132, 90, 0.17);
-    }
-
-    body.dark .smoking-info.smoking {
-      color: #f0b276;
-      background: rgba(193, 122, 56, 0.17);
-    }
-  `;
-
-  document.head.appendChild(style);
-})();
-
-function getSmokingIndicator() {
-  let indicator = document.getElementById("smokingInfo");
-
-  if (!indicator) {
-    indicator = document.createElement("div");
-    indicator.id = "smokingInfo";
-    indicator.className = "smoking-info";
-
-    indicator.innerHTML = `
-      <i id="smokingIcon" class="fa-solid"></i>
-      <span id="smokingText"></span>
-    `;
-
-    tableGrid.parentNode.insertBefore(indicator, tableGrid);
-  }
-
-  return indicator;
-}
-
-function updateSmokingIndicator(area) {
-  const indicator = getSmokingIndicator();
-  const icon = document.getElementById("smokingIcon");
-  const text = document.getElementById("smokingText");
-
-  if (area === "Indoor1") {
-    indicator.className = "smoking-info non-smoking";
-    icon.className = "fa-solid fa-ban-smoking";
-    text.textContent = "NON-SMOKING AREA";
-  } else {
-    indicator.className = "smoking-info smoking";
-    icon.className = "fa-solid fa-smoking";
-    text.textContent = "SMOKING AREA";
   }
 }
 
@@ -1716,7 +1607,7 @@ renderProducts();
 renderCart();
 renderTables("Indoor1");
 
-loadTablesFromSupabase();
+loadTablesFromFirebase();
 
 document.querySelectorAll(".area-btn").forEach(btn => {
   btn.classList.toggle("active", btn.dataset.area === "Indoor1");
