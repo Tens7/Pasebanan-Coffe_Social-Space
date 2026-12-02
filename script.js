@@ -3,6 +3,8 @@
 // MENU ORDERING SYSTEM
 // =============================================
 
+import { db } from "./firebase.js";
+
 import {
   collection,
   doc,
@@ -1475,85 +1477,81 @@ function updateSmokingIndicator(area) {
 }
 
 // =============================================
-// RENDER MEJA
+// AMBIL DATA MEJA DARI FIREBASE
 // =============================================
 
-function renderTables(area, preserveSelection = false) {
-  tableArea = area;
+let unsubscribeTables = null;
 
-  if (!preserveSelection) {
-    selectedTable = "";
+function loadTablesFromFirebase() {
+  if (unsubscribeTables) {
+    unsubscribeTables();
   }
 
-  const currentAreaName = areaNames[area] || area;
+  const tablesRef = collection(db, "cafe_tables");
 
-  if (areaTitle) {
-    areaTitle.textContent = "AREA " + currentAreaName.toUpperCase();
-  }
+  unsubscribeTables = onSnapshot(
+    tablesRef,
 
-  if (areaLabel) {
-    areaLabel.textContent = currentAreaName.toUpperCase();
-  }
+    snapshot => {
+      // Kosongkan data lama
+      tables = {
+        Indoor1: [],
+        Indoor2: [],
+        Outdoor: []
+      };
 
-  updateSmokingIndicator(area);
+      occupiedTables = [];
 
-  selectedTableText.textContent = selectedTable
-    ? `Meja ${selectedTable} · ${currentAreaName}`
-    : "BELUM ADA MEJA YANG DIPILIH";
+      snapshot.forEach(document => {
+        const data = document.data();
 
-  confirmTableBtn.disabled = !selectedTable;
-  tableGrid.innerHTML = "";
+        const area = String(data.area || "").trim();
+        const number = String(data.table_number || "").trim();
+        const status = String(data.status || "").toLowerCase().trim();
 
-  const areaTables = tables[area] || [];
+        if (!number || !tables[area]) {
+          return;
+        }
 
-  if (areaTables.length === 0) {
-    tableGrid.innerHTML = `
-      <p class="table-empty">
-        Data meja untuk area ini belum tersedia.
-      </p>
-    `;
-    return;
-  }
+        // Masukkan nomor meja sesuai area
+        tables[area].push(number);
 
-  areaTables.forEach(number => {
-    const occupied = occupiedTables.includes(`${area}:${number}`);
-
-    const button = document.createElement("button");
-
-    button.type = "button";
-    button.className = "table-seat " +
-      (occupied ? "occupied" : "available");
-
-    if (!occupied && selectedTable === number) {
-      button.classList.add("selected");
-    }
-
-    button.disabled = occupied;
-
-    button.innerHTML = `
-      <i class="fa-solid fa-chair"></i>
-      <span>Meja ${number}</span>
-    `;
-
-    if (!occupied) {
-      button.addEventListener("click", () => {
-        document.querySelectorAll(".table-seat").forEach(seat => {
-          seat.classList.remove("selected");
-        });
-
-        button.classList.add("selected");
-
-        selectedTable = number;
-
-        selectedTableText.textContent =
-          `Meja ${number} · ${currentAreaName}`;
-
-        confirmTableBtn.disabled = false;
+        // Tandai meja yang tidak tersedia
+        if (status !== "available") {
+          occupiedTables.push(`${area}:${number}`);
+        }
       });
-    }
 
-    tableGrid.appendChild(button);
-  });
+      // Urutkan nomor meja
+      Object.keys(tables).forEach(area => {
+        tables[area].sort((a, b) => {
+          return Number(a) - Number(b);
+        });
+      });
+
+      // Tampilkan kembali area yang sedang dipilih
+      const activeArea = document.querySelector(
+        ".area-btn.active"
+      );
+
+      const currentArea = activeArea?.dataset.area || "Indoor1";
+
+      renderTables(currentArea, true);
+
+      console.log("Data meja berhasil dimuat:", tables);
+      console.log("Meja tidak tersedia:", occupiedTables);
+    },
+
+    error => {
+      console.error("Gagal mengambil data meja:", error);
+
+      tableGrid.innerHTML = `
+        <p class="table-empty">
+          Gagal memuat data meja. Silakan periksa koneksi Firebase.
+        </p>
+      `;
+    }
+  );
 }
 
 // =============================================
