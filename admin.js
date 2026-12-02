@@ -698,8 +698,8 @@ async function confirmPayment(paymentId) {
     );
 
     if (order) {
-      const initialStatuses = [
-      "Menunggu Konfirmasi",
+    const initialStatuses = [
+    "Menunggu Konfirmasi",
     "Menunggu Pembayaran"
     ];
 
