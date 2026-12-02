@@ -8,7 +8,7 @@ import {
 
 document.body.classList.add("auth-checking");
 
-window.adminAuthReady = new Promise((resolve) => {
+export const adminAuthReady = new Promise((resolve) => {
   onAuthStateChanged(auth, async (user) => {
     if (!user || !isAdmin(user)) {
       if (user) {
