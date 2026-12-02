@@ -1,8 +1,17 @@
-
 // =============================================
 // PASEBANAN COFFEE & SOCIAL SPACE
 // MENU ORDERING SYSTEM
 // =============================================
+
+import { db } from "./firebase.js";
+
+import {
+  collection,
+  doc,
+  getDocs,
+  writeBatch,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 // =============================================
 // HARGA
