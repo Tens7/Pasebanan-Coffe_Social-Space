@@ -1,113 +1,106 @@
 
-const ADMIN_EMAIL = "sistem.informasi@anak.uii";
+import { auth, isAdmin } from "./firebase.js";
 
-const form = document.getElementById("loginForm");
+import {
+  signInWithEmailAndPassword,
+  onAuthStateChanged,
+  signOut
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+const loginForm = document.getElementById("loginForm");
 const emailInput = document.getElementById("email");
 const passwordInput = document.getElementById("password");
-const loginButton = document.getElementById("loginButton");
+const togglePassword = document.getElementById("togglePassword");
 const loginMessage = document.getElementById("loginMessage");
+const loginButton = document.getElementById("loginButton");
 
 function showMessage(message, type = "error") {
+  if (!loginMessage) return;
+
   loginMessage.textContent = message;
   loginMessage.className = `login-message ${type}`;
 }
 
-function setLoading(active) {
-  loginButton.disabled = active;
-  loginButton.innerHTML = active
-    ? '<i class="fa-solid fa-spinner fa-spin"></i> Memeriksa...'
-    : '<span>Masuk ke Dashboard</span><i class="fa-solid fa-arrow-right"></i>';
+function setLoading(loading) {
+  if (!loginButton) return;
+
+  loginButton.disabled = loading;
+  loginButton.textContent = loading ? "Memproses..." : "Masuk";
 }
 
-async function checkAdmin(user) {
-  if (!user || user.email?.toLowerCase() !== ADMIN_EMAIL) {
-    return false;
+// Periksa apakah admin sudah login
+onAuthStateChanged(auth, async (user) => {
+  if (!user) return;
+
+  if (isAdmin(user)) {
+    window.location.replace("./admin.html");
+    return;
   }
 
-  const { data, error } = await supabaseClient
-    .from("admin_users")
-    .select("user_id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (error) {
-    console.error(error);
-    throw new Error("Gagal memeriksa hak akses administrator.");
-  }
-
-  return Boolean(data);
-}
-
-// Jika sudah login, periksa apakah akun tersebut admin.
-async function checkExistingSession() {
-  const { data, error } = await supabaseClient.auth.getSession();
-
-  if (error || !data.session) return;
-
-  try {
-    if (await checkAdmin(data.session.user)) {
-      window.location.replace("./admin.html");
-    } else {
-      await supabaseClient.auth.signOut();
-      showMessage("Akun ini tidak memiliki akses administrator.");
-    }
-  } catch (error) {
-    showMessage(error.message);
-  }
-}
-
-document.getElementById("togglePassword").addEventListener("click", () => {
-  const visible = passwordInput.type === "text";
-  passwordInput.type = visible ? "password" : "text";
-
-  document.querySelector("#togglePassword i").className =
-    visible ? "fa-regular fa-eye" : "fa-regular fa-eye-slash";
+  await signOut(auth).catch(console.error);
 });
 
-form.addEventListener("submit", async event => {
+// Tampilkan/sembunyikan password
+togglePassword?.addEventListener("click", () => {
+  if (!passwordInput) return;
+
+  const isPassword = passwordInput.type === "password";
+  passwordInput.type = isPassword ? "text" : "password";
+
+  togglePassword.classList.toggle("fa-eye");
+  togglePassword.classList.toggle("fa-eye-slash");
+});
+
+// Proses login
+loginForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
 
-  const email = emailInput.value.trim().toLowerCase();
+  const email = emailInput.value.trim();
   const password = passwordInput.value;
 
-  if (email !== ADMIN_EMAIL) {
-    showMessage("Email ini bukan email administrator PASEBANAN.");
+  if (!email || !password) {
+    showMessage("Email dan password wajib diisi.");
     return;
   }
 
   setLoading(true);
-  loginMessage.className = "login-message";
+  showMessage("");
 
   try {
-    const { data, error } = await supabaseClient.auth.signInWithPassword({
+    const credential = await signInWithEmailAndPassword(
+      auth,
       email,
       password
-    });
+    );
 
-    if (error) throw error;
-
-    const authorized = await checkAdmin(data.user);
-
-    if (!authorized) {
-      await supabaseClient.auth.signOut();
-      throw new Error("Akun berhasil login, tetapi tidak terdaftar sebagai administrator.");
+    if (!isAdmin(credential.user)) {
+      await signOut(auth);
+      showMessage("Akun ini tidak memiliki akses admin.");
+      setLoading(false);
+      return;
     }
 
     showMessage("Login berhasil. Mengalihkan ke dashboard...", "success");
-
     window.location.replace("./admin.html");
 
   } catch (error) {
-    console.error("Login error:", error);
-    showMessage(error.message || "Login gagal. Periksa email dan password.");
+    console.error("Login gagal:", error);
 
-  } finally {
+    let message = "Login gagal. Silakan coba kembali.";
+
+    if (
+      error.code === "auth/invalid-credential" ||
+      error.code === "auth/wrong-password" ||
+      error.code === "auth/user-not-found"
+    ) {
+      message = "Email atau password salah.";
+    } else if (error.code === "auth/invalid-email") {
+      message = "Format email tidak valid.";
+    } else if (error.code === "auth/too-many-requests") {
+      message = "Terlalu banyak percobaan. Coba lagi nanti.";
+    }
+
+    showMessage(message);
     setLoading(false);
   }
 });
-
-if (!supabaseClient) {
-  showMessage("Koneksi Supabase gagal dimuat.");
-} else {
-  checkExistingSession();
-}
