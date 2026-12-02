@@ -1476,6 +1476,62 @@ function updateSmokingIndicator(area) {
   }
 }
 
+// ---------- LOAD DATA MEJA DARI FIREBASE ---------- //
+
+let unsubscribeTables = null;
+
+function loadTablesFromFirebase() {
+  if (unsubscribeTables) {
+    unsubscribeTables();
+  }
+
+  const tablesRef = collection(db, "cafe_tables");
+
+  unsubscribeTables = onSnapshot(
+    tablesRef,
+    (snapshot) => {
+      tables = {
+        Indoor1: [],
+        Indoor2: [],
+        Outdoor: []
+      };
+
+      occupiedTables = [];
+
+      snapshot.forEach((docSnapshot) => {
+        const data = docSnapshot.data();
+
+        const area = String(data.area || "").trim();
+        const number = String(data.table_number || "").trim();
+        const status = String(data.status || "").toLowerCase().trim();
+
+        if (!number || !tables[area]) return;
+
+        tables[area].push(number);
+
+        if (status !== "available") {
+          occupiedTables.push(`${area}:${number}`);
+        }
+      });
+
+      Object.keys(tables).forEach((area) => {
+        tables[area].sort((a, b) => Number(a) - Number(b));
+      });
+
+      const activeArea = document.querySelector(".area-btn.active");
+      const currentArea = activeArea?.dataset.area || "Indoor1";
+
+      renderTables(currentArea, true);
+
+      console.log("Data meja berhasil dimuat:", tables);
+      console.log("Meja tidak tersedia:", occupiedTables);
+    },
+    (error) => {
+      console.error("Gagal mengambil data meja:", error);
+    }
+  );
+}
+
 // =============================================
 // AMBIL DATA MEJA DARI FIREBASE
 // =============================================
