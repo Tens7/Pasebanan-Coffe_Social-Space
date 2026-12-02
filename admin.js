@@ -260,6 +260,8 @@ function startRealtimeListeners() {
 async function refreshAdminData() {
   const button = $("refreshOrders");
 
+  if (!button) return;
+
   try {
     button.disabled = true;
     button.innerHTML = "Memuat...";
@@ -698,9 +700,9 @@ async function confirmPayment(paymentId) {
     );
 
     if (order) {
-    const initialStatuses = [
-    "Menunggu Konfirmasi",
-    "Menunggu Pembayaran"
+      const initialStatuses = [
+        "Menunggu Konfirmasi",
+        "Menunggu Pembayaran"
     ];
 
       const nextStatus = initialStatuses.includes(order.status)
