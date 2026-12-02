@@ -543,7 +543,6 @@ async function verifyPayment(paymentId) {
     await batch.commit();
 
     showToast("Pembayaran berhasil diverifikasi.");
-    await loadAdminData();
 
   } catch (error) {
     console.error("Verifikasi pembayaran gagal:", error);
@@ -701,5 +700,3 @@ startAdmin();
 window.addEventListener("beforeunload", () => {
   unsubscribers.forEach(unsubscribe => unsubscribe());
 });
-
-startAdmin();
