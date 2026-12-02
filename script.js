@@ -1472,18 +1472,19 @@ function updateSmokingIndicator(area) {
 
   if (!smokingInfo || !smokingIcon || !smokingText) return;
 
-  const isNonSmoking = area === "Indoor1";
+  if (area === "Indoor1") {
+    smokingInfo.classList.remove("smoking");
+    smokingInfo.classList.add("non-smoking");
 
-  smokingInfo.classList.toggle("non-smoking", isNonSmoking);
-  smokingInfo.classList.toggle("smoking", !isNonSmoking);
+    smokingIcon.className = "fa-solid fa-ban-smoking";
+    smokingText.textContent = "NON-SMOKING AREA";
+  } else {
+    smokingInfo.classList.remove("non-smoking");
+    smokingInfo.classList.add("smoking");
 
-  smokingIcon.className = isNonSmoking
-    ? "fa-solid fa-ban-smoking"
-    : "fa-solid fa-smoking";
-
-  smokingText.textContent = isNonSmoking
-    ? "NON-SMOKING AREA"
-    : "SMOKING AREA";
+    smokingIcon.className = "fa-solid fa-smoking";
+    smokingText.textContent = "SMOKING AREA";
+  }
 }
 
 // =============================================
