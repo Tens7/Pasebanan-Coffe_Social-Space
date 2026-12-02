@@ -481,6 +481,56 @@ body.dark .area-btn.active {
   letter-spacing: 2px;
 }
 
+/* =========================================
+   INDIKATOR SMOKING / NON-SMOKING
+========================================= */
+
+.smoking-info {
+  width: fit-content;
+  min-width: 230px;
+  margin: 0 auto 22px;
+  padding: 11px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 30px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  transition: 0.25s ease;
+}
+
+/* NON-SMOKING - HIJAU */
+
+.smoking-info.non-smoking {
+  background: rgba(41, 150, 106, 0.12);
+  border: 1px solid rgba(41, 150, 106, 0.35);
+  color: #29966a;
+}
+
+/* SMOKING - ORANYE */
+
+.smoking-info.smoking {
+  background: rgba(235, 145, 45, 0.13);
+  border: 1px solid rgba(235, 145, 45, 0.4);
+  color: #e58a27;
+}
+
+.smoking-info i {
+  font-size: 16px;
+}
+
+body.dark .smoking-info.non-smoking {
+  background: rgba(41, 150, 106, 0.18);
+  color: #55cf96;
+}
+
+body.dark .smoking-info.smoking {
+  background: rgba(235, 145, 45, 0.18);
+  color: #ffb45c;
+}
+
 /* TABLE GRID */
 
 .table-grid {
