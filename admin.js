@@ -18,7 +18,10 @@ let payments = [];
 let tables = [];
 
 const ORDER_STATUSES = [
+  "Menunggu Pembayaran",
+  "Menunggu Verifikasi Pembayaran",
   "Menunggu Konfirmasi",
+  "Pesanan Diterima",
   "Diproses",
   "Siap Diambil",
   "Selesai",
@@ -139,9 +142,11 @@ function renderDashboard() {
     (payment) => payment.status === "Lunas"
   );
 
-  const availableTables = tables.filter(
-    (table) => String(table.status).toLowerCase() === "tersedia"
-  );
+const availableTables = tables.filter((table) => {
+  const status = String(table.status || "").trim().toLowerCase();
+
+  return status === "available" || status === "tersedia";
+});
 
   $("totalOrders").textContent = orders.length;
   $("pendingOrders").textContent = pending.length;
