@@ -548,10 +548,14 @@ function showToast(message) {
 // =============================================
 
 function renderProducts() {
-  if (!productGrid || !priceFilter || !sortSelect) return;
+  if (!productGrid) {
+    console.error("Elemen #productGrid tidak ditemukan di HTML!");
+    return;
+  }
 
   let filtered = [...products];
 
+  // FILTER KATEGORI
   if (activeCategory === "Best Seller") {
     filtered = filtered.filter(p => p.badge === "Best Seller");
   } else if (activeCategory === "Promo") {
@@ -560,6 +564,7 @@ function renderProducts() {
     filtered = filtered.filter(p => p.category === activeCategory);
   }
 
+  // PENCARIAN
   if (searchQuery) {
     const q = searchQuery.toLowerCase();
 
@@ -572,7 +577,8 @@ function renderProducts() {
     );
   }
 
-  const pf = priceFilter.value;
+  // FILTER HARGA
+  const pf = priceFilter?.value || "all";
 
   if (pf === "under25") {
     filtered = filtered.filter(p => getPrice(p) < 25000);
@@ -582,37 +588,57 @@ function renderProducts() {
     filtered = filtered.filter(p => getPrice(p) > 50000);
   }
 
-  switch (sortSelect.value) {
+  // PENGURUTAN
+  switch (sortSelect?.value || "popular") {
     case "price-low":
       filtered.sort((a, b) => getPrice(a) - getPrice(b));
       break;
+
     case "price-high":
       filtered.sort((a, b) => getPrice(b) - getPrice(a));
       break;
+
     case "rating":
       filtered.sort((a, b) => b.rating - a.rating);
       break;
+
     case "popular":
       filtered.sort((a, b) => b.popular - a.popular);
       break;
   }
 
+  // TAMPILKAN MENU
   productGrid.innerHTML = filtered.map(p => {
     const badge = p.badge
-      ? `<span class="product-badge ${p.badge === "Promo" ? "promo" : ""}">${displayBadge(p.badge).toUpperCase()}</span>`
+      ? `<span class="product-badge ${p.badge === "Promo" ? "promo" : ""}">
+          ${displayBadge(p.badge).toUpperCase()}
+        </span>`
       : "";
 
     return `
       <article class="product-card">
         <div class="product-image">
-          <img src="${p.image}" alt="${escapeHTML(p.name)}" loading="lazy">
-          <div class="product-badges">${badge}</div>
+          <img
+            src="${p.image}"
+            alt="${escapeHTML(p.name)}"
+            loading="lazy"
+          >
+
+          <div class="product-badges">
+            ${badge}
+          </div>
         </div>
 
         <div class="product-body">
-          <span class="product-category">${displayCategory(p.category)} · ${escapeHTML(p.subcategory)}</span>
+          <span class="product-category">
+            ${displayCategory(p.category)} · ${escapeHTML(p.subcategory)}
+          </span>
+
           <h3>${escapeHTML(p.name)}</h3>
-          <p class="product-description">${escapeHTML(p.description)}</p>
+
+          <p class="product-description">
+            ${escapeHTML(p.description)}
+          </p>
 
           <div class="product-rating">
             <i class="fa-solid fa-star"></i>
@@ -622,8 +648,15 @@ function renderProducts() {
 
           <div class="product-bottom">
             <div>
-              <div class="product-price">${formatPrice(getPrice(p))}</div>
-              ${p.promoPrice ? `<div class="price-old">${formatPrice(p.price)}</div>` : ""}
+              <div class="product-price">
+                ${formatPrice(getPrice(p))}
+              </div>
+
+              ${
+                p.promoPrice
+                  ? `<div class="price-old">${formatPrice(p.price)}</div>`
+                  : ""
+              }
             </div>
 
             <button class="add-btn" data-id="${p.id}">
@@ -644,6 +677,8 @@ function renderProducts() {
       openProductModal(Number(button.dataset.id));
     });
   });
+
+  console.log("Menu berhasil dirender:", filtered.length, "produk");
 }
 
 // =============================================
