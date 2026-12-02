@@ -488,6 +488,7 @@ function escapeHTML(value) {
   })[char]);
 }
 
+// Membuat UUID untuk primary key orders
 function createUUID() {
   if (crypto.randomUUID) {
     return crypto.randomUUID();
@@ -606,388 +607,6 @@ function renderProducts() {
 }
 
 // =============================================
-// CATEGORY BUTTONS & NAVIGATION
-// =============================================
-
-function setCategory(category) {
-  activeCategory = category;
-
-  document.querySelectorAll(".category-btn").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.category === category);
-  });
-
-  document.querySelectorAll(".nav-link").forEach(link => {
-    link.classList.toggle("active", link.dataset.category === category);
-  });
-
-  renderProducts();
-}
-
-document.querySelectorAll(".category-btn").forEach(btn => {
-  btn.addEventListener("click", () => setCategory(btn.dataset.category));
-});
-
-document.querySelectorAll(".nav-link").forEach(link => {
-  link.addEventListener("click", e => {
-    e.preventDefault();
-
-    searchInput.value = "";
-    searchQuery = "";
-    clearSearch.hidden = true;
-    priceFilter.value = "all";
-
-    setCategory(link.dataset.category);
-
-    document.getElementById("menu").scrollIntoView({
-      behavior: "smooth"
-    });
-  });
-});
-
-searchInput.addEventListener("input", () => {
-  searchQuery = searchInput.value.trim();
-  clearSearch.hidden = !searchQuery;
-  renderProducts();
-});
-
-clearSearch.addEventListener("click", () => {
-  searchInput.value = "";
-  searchQuery = "";
-  clearSearch.hidden = true;
-  renderProducts();
-});
-
-priceFilter.addEventListener("change", renderProducts);
-sortSelect.addEventListener("change", renderProducts);
-
-// =============================================
-// PRODUCT MODAL CUSTOMIZATION
-// =============================================
-
-function getCustomPanel() {
-  let panel = document.getElementById("dynamicCustomOptions");
-
-  if (!panel) {
-    panel = document.createElement("div");
-    panel.id = "dynamicCustomOptions";
-    panel.className = "dynamic-custom-options";
-    document.getElementById("modalDescription").after(panel);
-  }
-
-  return panel;
-}
-
-function groupIsVisible(group) {
-  if (!group.showWhen) return true;
-
-  const targetIndex = currentProduct.customGroups.findIndex(
-    g => g.name === group.showWhen.group
-  );
-
-  if (targetIndex === -1) return true;
-
-  return selectedCustomizations[`select-${targetIndex}`] === group.showWhen.value;
-}
-
-function renderCustomOptions(groups) {
-  const panel = getCustomPanel();
-  panel.innerHTML = "";
-
-  groups.forEach((group, index) => {
-    if (!groupIsVisible(group)) return;
-
-    const section = document.createElement("div");
-    section.className = "custom-option";
-
-    const heading = document.createElement("label");
-    heading.textContent = group.name;
-    section.appendChild(heading);
-
-    const wrapper = document.createElement("div");
-    wrapper.className = group.type === "check"
-      ? "topping-list"
-      : "option-buttons";
-
-    group.options.forEach(option => {
-      if (group.type === "check") {
-        const key = `check-${index}-${option}`;
-
-        const label = document.createElement("label");
-        label.className = "topping-item";
-
-        label.innerHTML = `
-          <span>${escapeHTML(option)}</span>
-          <input type="checkbox" ${selectedCustomizations[key] ? "checked" : ""}>
-        `;
-
-        const input = label.querySelector("input");
-
-        input.addEventListener("change", () => {
-          selectedCustomizations[key] = input.checked;
-        });
-
-        wrapper.appendChild(label);
-      } else {
-        const key = `select-${index}`;
-
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "option-btn";
-
-        if (selectedCustomizations[key] === option) {
-          button.classList.add("selected");
-        }
-
-        button.textContent = option;
-
-        button.addEventListener("click", () => {
-          selectedCustomizations[key] = option;
-          renderCustomOptions(groups);
-        });
-
-        wrapper.appendChild(button);
-      }
-    });
-
-    section.appendChild(wrapper);
-    panel.appendChild(section);
-  });
-}
-
-function getSelectedCustomText() {
-  if (!currentProduct) return [];
-
-  const selected = [];
-
-  currentProduct.customGroups.forEach((group, index) => {
-    if (!groupIsVisible(group)) return;
-
-    if (group.type === "select") {
-      const value = selectedCustomizations[`select-${index}`];
-
-      if (value) {
-        selected.push(`${group.name}: ${value}`);
-      }
-    }
-
-    if (group.type === "check") {
-      group.options.forEach(option => {
-        const key = `check-${index}-${option}`;
-
-        if (selectedCustomizations[key]) {
-          selected.push(`${group.name}: ${option}`);
-        }
-      });
-    }
-  });
-
-  return selected;
-}
-
-function openProductModal(id) {
-  currentProduct = products.find(p => p.id === id);
-  if (!currentProduct) return;
-
-  modalQuantity = 1;
-  selectedCustomizations = {};
-
-  currentProduct.customGroups.forEach((group, index) => {
-    if (group.type === "select" && group.default) {
-      selectedCustomizations[`select-${index}`] = group.default;
-    }
-  });
-
-  document.getElementById("modalImage").src = currentProduct.image;
-  document.getElementById("modalName").textContent = currentProduct.name;
-
-  document.getElementById("modalCategory").textContent =
-    `${displayCategory(currentProduct.category)} · ${currentProduct.subcategory}`;
-
-  document.getElementById("modalDescription").textContent =
-    currentProduct.description;
-
-  document.getElementById("productNotes").value = "";
-  document.getElementById("modalQuantity").textContent = "1";
-
-  ["sizeOptions", "sugarOptions", "iceOptions", "toppingOptions"].forEach(id => {
-    const el = document.getElementById(id);
-
-    if (el) {
-      const parent = el.closest(".custom-option");
-      if (parent) parent.style.display = "none";
-    }
-  });
-
-  renderCustomOptions(currentProduct.customGroups || []);
-  updateModalPrice();
-
-  productModal.classList.add("open");
-}
-
-function updateModalPrice() {
-  if (!currentProduct) return;
-
-  const price = getPrice(currentProduct) * modalQuantity;
-
-  document.getElementById("modalQuantity").textContent = modalQuantity;
-  document.getElementById("modalPrice").textContent = formatPrice(price);
-}
-
-document.getElementById("modalMinus").addEventListener("click", () => {
-  if (modalQuantity > 1) modalQuantity--;
-  updateModalPrice();
-});
-
-document.getElementById("modalPlus").addEventListener("click", () => {
-  modalQuantity++;
-  updateModalPrice();
-});
-
-// =============================================
-// ADD TO CART
-// =============================================
-
-document.getElementById("addToCartBtn").addEventListener("click", () => {
-  if (!currentProduct) return;
-
-  const customText = getSelectedCustomText();
-  const notes = document.getElementById("productNotes").value.trim();
-
-  const item = {
-    productId: currentProduct.id,
-    name: currentProduct.name,
-    image: currentProduct.image,
-    unitPrice: getPrice(currentProduct),
-    quantity: modalQuantity,
-    size: "-",
-    sugar: "-",
-    ice: "-",
-    toppings: customText,
-    notes
-  };
-
-  const existing = cart.find(c =>
-    c.productId === item.productId &&
-    JSON.stringify(c.toppings) === JSON.stringify(item.toppings) &&
-    c.notes === item.notes
-  );
-
-  if (existing) {
-    existing.quantity += item.quantity;
-  } else {
-    cart.push(item);
-  }
-
-  productModal.classList.remove("open");
-  renderCart();
-
-  showToast(`${item.name} ditambahkan ke keranjang`);
-});
-
-document.getElementById("closeProductModal").addEventListener("click", () => {
-  productModal.classList.remove("open");
-});
-
-productModal.addEventListener("click", e => {
-  if (e.target === productModal) {
-    productModal.classList.remove("open");
-  }
-});
-
-// =============================================
-// CART
-// =============================================
-
-function renderCart() {
-  const count = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const total = cart.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
-
-  document.getElementById("cartCount").textContent = count;
-  document.getElementById("drawerCount").textContent = `(${count})`;
-  document.getElementById("subtotal").textContent = formatPrice(total);
-  document.getElementById("cartTotal").textContent = formatPrice(total);
-  document.getElementById("checkoutBtn").disabled = !cart.length;
-
-  if (!cart.length) {
-    cartItems.innerHTML = `
-      <div class="cart-empty">
-        <i class="fa-solid fa-bag-shopping"></i>
-        <p>Keranjang kamu masih kosong</p>
-        <small>Tambahkan menu terlebih dahulu.</small>
-      </div>
-    `;
-    return;
-  }
-
-  cartItems.innerHTML = cart.map((item, i) => `
-    <div class="cart-item">
-      <img src="${item.image}" alt="${escapeHTML(item.name)}">
-
-      <div class="cart-item-info">
-        <h4>${escapeHTML(item.name)}</h4>
-
-        <p>
-          ${item.toppings.map(t => escapeHTML(t)).join("<br>")}
-          ${item.notes ? `<br>Catatan: ${escapeHTML(item.notes)}` : ""}
-        </p>
-
-        <strong>${formatPrice(item.unitPrice * item.quantity)}</strong>
-
-        <div class="cart-item-actions">
-          <div class="qty-control">
-            <button data-act="minus" data-i="${i}">−</button>
-            <span>${item.quantity}</span>
-            <button data-act="plus" data-i="${i}">+</button>
-          </div>
-
-          <button class="remove-item" data-act="remove" data-i="${i}">
-            <i class="fa-regular fa-trash-can"></i> Hapus
-          </button>
-        </div>
-      </div>
-    </div>
-  `).join("");
-
-  cartItems.querySelectorAll("[data-act]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const i = Number(btn.dataset.i);
-
-      if (btn.dataset.act === "plus") {
-        cart[i].quantity++;
-      }
-
-      if (btn.dataset.act === "minus") {
-        cart[i].quantity--;
-
-        if (cart[i].quantity <= 0) {
-          cart.splice(i, 1);
-        }
-      }
-
-      if (btn.dataset.act === "remove") {
-        cart.splice(i, 1);
-      }
-
-      renderCart();
-    });
-  });
-}
-
-function openCart() {
-  cartDrawer.classList.add("open");
-  overlay.classList.add("open");
-}
-
-function closeCart() {
-  cartDrawer.classList.remove("open");
-  overlay.classList.remove("open");
-}
-
-document.getElementById("cartToggle").addEventListener("click", openCart);
-document.getElementById("closeCart").addEventListener("click", closeCart);
-overlay.addEventListener("click", closeCart);
-
-// =============================================
 // CHECKOUT
 // =============================================
 
@@ -1012,14 +631,9 @@ function updateQrisPayment() {
     'input[name="payment"]:checked'
   )?.value;
 
-  if (!qrisPaymentDetails || !submitPaymentBtn) return;
-
   if (payment === "cashless") {
     qrisPaymentDetails.classList.remove("hidden");
-
-    if (qrisTotalAmount) {
-      qrisTotalAmount.textContent = formatPrice(getCartTotal());
-    }
+    qrisTotalAmount.textContent = formatPrice(getCartTotal());
 
     submitPaymentBtn.innerHTML = `
       Saya Sudah Membayar
@@ -1039,7 +653,7 @@ function updateQrisPayment() {
 // COPY NOMINAL QRIS
 // =============================================
 
-copyQrisAmount?.addEventListener("click", async () => {
+copyQrisAmount.addEventListener("click", async () => {
   const total = getCartTotal();
 
   try {
@@ -1133,10 +747,11 @@ document.querySelectorAll('input[name="payment"]').forEach(input => {
 async function saveOrderToFirebase(order) {
   const batch = writeBatch(db);
 
+  // ID dokumen dibuat dari UUID pesanan agar semua data saling terhubung.
   const orderRef = doc(db, "orders", order.databaseId);
   const paymentRef = doc(db, "payments", order.databaseId);
 
-  // DATA PESANAN
+  // 1. Data utama pesanan
   batch.set(orderRef, {
     order_number: order.orderNumber,
     customer_name: order.customer,
@@ -1149,7 +764,7 @@ async function saveOrderToFirebase(order) {
     updated_at: serverTimestamp()
   });
 
-  // DETAIL MENU
+  // 2. Detail menu yang dipesan
   order.items.forEach((item, index) => {
     const itemRef = doc(
       db,
@@ -1170,7 +785,7 @@ async function saveOrderToFirebase(order) {
     });
   });
 
-  // PEMBAYARAN
+  // 3. Data pembayaran
   batch.set(paymentRef, {
     order_id: order.databaseId,
     payment_method: order.payment,
@@ -1182,8 +797,8 @@ async function saveOrderToFirebase(order) {
     verified_at: null
   });
 
+  // Semua data disimpan sekaligus. Jika salah satu gagal, semuanya batal.
   await batch.commit();
-
   return true;
 }
 
@@ -1242,6 +857,7 @@ document.getElementById("checkoutForm").addEventListener("submit", async e => {
   try {
     await saveOrderToFirebase(order);
 
+    // Simpan salinan lokal setelah seluruh data berhasil masuk
     const orders = JSON.parse(
       localStorage.getItem("bluegoldOrders") || "[]"
     );
@@ -1265,6 +881,7 @@ document.getElementById("checkoutForm").addEventListener("submit", async e => {
       JSON.stringify(orders)
     );
 
+    // Tampilkan konfirmasi
     checkoutModal.classList.remove("open");
 
     document.getElementById("orderNumber").textContent =
@@ -1275,6 +892,394 @@ document.getElementById("checkoutForm").addEventListener("submit", async e => {
 
     successModal.classList.add("open");
 
+    // Kosongkan keranjang setelah berhasil
+    cart = [];
+    renderCart();
+
+    e.target.reset();
+
+    qrisPaymentDetails.classList.add("hidden");
+
+    showToast("Pesanan berhasil disimpan!");
+
+  } catch (error) {
+    console.error("Checkout error:", error);
+
+    alert(
+      "Pesanan belum berhasil diproses.\n\n" +
+      error.message +
+      "\n\nSilakan hubungi kasir sebelum mencoba mengirim ulang agar tidak terjadi pesanan ganda."
+    );
+
+  } finally {
+    submitPaymentBtn.disabled = false;
+
+    const selectedPayment = document.querySelector(
+      'input[name="payment"]:checked'
+    )?.value;
+
+    if (selectedPayment === "cashless") {
+      submitPaymentBtn.innerHTML = `
+        Saya Sudah Membayar
+        <i class="fa-solid fa-check"></i>
+      `;
+    } else {
+      submitPaymentBtn.innerHTML = originalButtonHTML;
+    }
+  }
+});
+
+// =============================================
+// TUTUP CHECKOUT
+// =============================================
+
+document.getElementById("closeCheckout").addEventListener("click", () => {
+  checkoutModal.classList.remove("open");
+});
+
+// =============================================
+// SELESAI PESANAN
+// =============================================
+
+document.getElementById("finishOrder").addEventListener("click", () => {
+  successModal.classList.remove("open");
+});
+
+// =============================================
+// THEME TOGGLE
+// =============================================
+
+const themeToggle = document.getElementById("themeToggle");
+
+function applyTheme(theme) {
+  document.body.classList.toggle("dark", theme === "dark");
+
+  themeToggle.innerHTML = theme === "dark"
+    ? '<i class="fa-solid fa-sun"></i>'
+    : '<i class="fa-solid fa-moon"></i>';
+
+  localStorage.setItem("bluegoldTheme", theme);
+}
+
+applyTheme(localStorage.getItem("bluegoldTheme") || "light");
+
+themeToggle.addEventListener("click", () => {
+  applyTheme(document.body.classList.contains("dark") ? "light" : "dark");
+});
+
+// =============================================
+// CHECKOUT
+// =============================================
+
+function getCartTotal() {
+  return cart.reduce(
+    (sum, item) => sum + item.unitPrice * item.quantity,
+    0
+  );
+}
+
+// =============================================
+// QRIS PAYMENT
+// =============================================
+
+const qrisPaymentDetails = document.getElementById("qrisPaymentDetails");
+const qrisTotalAmount = document.getElementById("qrisTotalAmount");
+const copyQrisAmount = document.getElementById("copyQrisAmount");
+const submitPaymentBtn = document.getElementById("submitPaymentBtn");
+
+function updateQrisPayment() {
+  const payment = document.querySelector(
+    'input[name="payment"]:checked'
+  )?.value;
+
+  if (payment === "cashless") {
+    qrisPaymentDetails.classList.remove("hidden");
+    qrisTotalAmount.textContent = formatPrice(getCartTotal());
+
+    submitPaymentBtn.innerHTML = `
+      Saya Sudah Membayar
+      <i class="fa-solid fa-check"></i>
+    `;
+  } else {
+    qrisPaymentDetails.classList.add("hidden");
+
+    submitPaymentBtn.innerHTML = `
+      Pesan Sekarang
+      <i class="fa-solid fa-arrow-right"></i>
+    `;
+  }
+}
+
+// =============================================
+// COPY NOMINAL QRIS
+// =============================================
+
+copyQrisAmount.addEventListener("click", async () => {
+  const total = getCartTotal();
+
+  try {
+    await navigator.clipboard.writeText(String(total));
+
+    copyQrisAmount.innerHTML = `
+      <i class="fa-solid fa-check"></i>
+      Nominal berhasil disalin
+    `;
+
+    setTimeout(() => {
+      copyQrisAmount.innerHTML = `
+        <i class="fa-regular fa-copy"></i>
+        Salin nominal
+      `;
+    }, 1800);
+
+  } catch (error) {
+    alert("Gagal menyalin nominal. Silakan salin secara manual.");
+  }
+});
+
+// =============================================
+// BUKA CHECKOUT
+// =============================================
+
+document.getElementById("checkoutBtn").addEventListener("click", () => {
+  if (!cart.length) return;
+
+  if (!tableNumber) {
+    alert("Silakan pilih meja terlebih dahulu!");
+    closeCart();
+
+    document.querySelector(".table-picker").scrollIntoView({
+      behavior: "smooth"
+    });
+
+    return;
+  }
+
+  closeCart();
+  renderCheckoutSummary();
+  checkoutModal.classList.add("open");
+
+  updateQrisPayment();
+});
+
+// =============================================
+// RINGKASAN CHECKOUT
+// =============================================
+
+function renderCheckoutSummary() {
+  const total = getCartTotal();
+
+  document.getElementById("checkoutSummary").innerHTML =
+    cart.map(item => `
+      <div class="checkout-item">
+        <div>
+          <span>${item.quantity}× ${escapeHTML(item.name)}</span>
+
+          ${item.toppings.length
+            ? `<small>${item.toppings.map(t => escapeHTML(t)).join(", ")}</small>`
+            : ""}
+        </div>
+
+        <strong>${formatPrice(item.unitPrice * item.quantity)}</strong>
+      </div>
+    `).join("") +
+    `
+      <div class="checkout-total">
+        <span>Total</span>
+        <strong>${formatPrice(total)}</strong>
+      </div>
+    `;
+
+  updateQrisPayment();
+}
+
+// =============================================
+// GANTI METODE PEMBAYARAN
+// =============================================
+
+document.querySelectorAll('input[name="payment"]').forEach(input => {
+  input.addEventListener("change", updateQrisPayment);
+});
+
+// =============================================
+// SIMPAN PESANAN KE SUPABASE
+// =============================================
+
+async function saveOrderToSupabase(order) {
+  if (
+    typeof supabaseClient === "undefined" ||
+    !supabaseClient
+  ) {
+    throw new Error("Koneksi Supabase belum tersedia. Periksa supabase.js.");
+  }
+
+  // 1. Simpan data utama pesanan
+  const { error: orderError } = await supabaseClient
+    .from("orders")
+    .insert({
+      id: order.databaseId,
+      order_number: order.orderNumber,
+      customer_name: order.customer,
+      total: order.total,
+      table_number: order.table,
+      area: order.area,
+      order_note: order.note,
+      status: order.status
+    });
+
+  if (orderError) {
+    throw new Error("Gagal menyimpan pesanan: " + orderError.message);
+  }
+
+  // 2. Simpan detail setiap menu yang dipesan
+  const orderItems = order.items.map(item => ({
+    order_id: order.databaseId,
+    menu_item_id: null,
+    product_name: item.name,
+    quantity: item.quantity,
+    price: item.unitPrice,
+    subtotal: item.unitPrice * item.quantity,
+    customizations: item.toppings || [],
+    item_note: item.notes || ""
+  }));
+
+  const { error: itemsError } = await supabaseClient
+    .from("order_items")
+    .insert(orderItems);
+
+  if (itemsError) {
+    console.error("Detail pesanan gagal disimpan:", itemsError);
+
+    throw new Error(
+      "Pesanan utama sudah tersimpan, tetapi detail menu gagal disimpan: " +
+      itemsError.message
+    );
+  }
+
+  // 3. Simpan informasi pembayaran
+  const { error: paymentError } = await supabaseClient
+    .from("payments")
+    .insert({
+      order_id: order.databaseId,
+      payment_method: order.payment,
+      amount: order.total,
+      status: order.payment === "QRIS"
+        ? "Menunggu Verifikasi"
+        : "Belum Dibayar"
+    });
+
+  if (paymentError) {
+    console.error("Data pembayaran gagal disimpan:", paymentError);
+
+    throw new Error(
+      "Pesanan dan detail menu sudah tersimpan, tetapi data pembayaran gagal: " +
+      paymentError.message
+    );
+  }
+
+  return true;
+}
+
+// =============================================
+// SUBMIT PESANAN
+// =============================================
+
+document.getElementById("checkoutForm").addEventListener("submit", async e => {
+  e.preventDefault();
+
+  if (!tableNumber || !cart.length) {
+    showToast("Pilih meja dan isi keranjang terlebih dahulu");
+    return;
+  }
+
+  const customer = document.getElementById("customerName").value.trim();
+  const note = document.getElementById("orderNote").value.trim();
+
+  const payment = document.querySelector(
+    'input[name="payment"]:checked'
+  )?.value;
+
+  if (!customer || !payment) {
+    showToast("Lengkapi data pesanan terlebih dahulu");
+    return;
+  }
+
+  if (
+    typeof supabaseClient === "undefined" ||
+    !supabaseClient
+  ) {
+    showToast("Koneksi database belum tersedia");
+    console.error("Supabase client tidak ditemukan.");
+    return;
+  }
+
+  const total = getCartTotal();
+  const orderNumber = "PS-" + Date.now().toString().slice(-6);
+  const databaseId = createUUID();
+
+  const order = {
+    databaseId,
+    orderNumber,
+    customer,
+    table: tableNumber,
+    area: tableArea,
+    items: cart.map(item => ({ ...item })),
+    note,
+    payment: payment === "cashless" ? "QRIS" : "Tunai",
+    total,
+    status: payment === "cashless"
+      ? "Menunggu Verifikasi Pembayaran"
+      : "Pesanan Diterima",
+    time: new Date().toLocaleString("id-ID")
+  };
+
+  const originalButtonHTML = submitPaymentBtn.innerHTML;
+
+  submitPaymentBtn.disabled = true;
+  submitPaymentBtn.innerHTML = `
+    <i class="fa-solid fa-spinner fa-spin"></i>
+    Menyimpan Pesanan...
+  `;
+
+  try {
+    await saveOrderToSupabase(order);
+
+    // Simpan salinan lokal setelah seluruh data berhasil masuk
+    const orders = JSON.parse(
+      localStorage.getItem("bluegoldOrders") || "[]"
+    );
+
+    orders.push({
+      id: order.orderNumber,
+      databaseId: order.databaseId,
+      customer: order.customer,
+      table: order.table,
+      area: order.area,
+      items: order.items,
+      note: order.note,
+      payment: order.payment,
+      total: order.total,
+      status: order.status,
+      time: order.time
+    });
+
+    localStorage.setItem(
+      "bluegoldOrders",
+      JSON.stringify(orders)
+    );
+
+    // Tampilkan konfirmasi
+    checkoutModal.classList.remove("open");
+
+    document.getElementById("orderNumber").textContent =
+      order.orderNumber;
+
+    document.getElementById("orderStatusText").textContent =
+      order.status;
+
+    successModal.classList.add("open");
+
+    // Kosongkan keranjang setelah berhasil
     cart = [];
     renderCart();
 
@@ -1418,9 +1423,7 @@ async function loadTablesFromFirebase() {
         return;
       }
 
-      const rawNumber =
-        table.table_number ?? table.number ?? documentSnapshot.id;
-
+      const rawNumber = table.table_number ?? table.number ?? documentSnapshot.id;
       const number = String(rawNumber).trim();
 
       if (!number) return;
@@ -1430,7 +1433,7 @@ async function loadTablesFromFirebase() {
       if (
         ["occupied", "booked", "reserved", "unavailable", "terisi", "dipesan"].includes(status)
       ) {
-        occupiedTables.push(`${areaKey}:${number}`);
+        occupiedTables.push(number);
       }
     });
 
@@ -1444,7 +1447,6 @@ async function loadTablesFromFirebase() {
 
     console.log("Data meja berhasil dimuat dari Firebase:", tables);
     console.log("Meja yang sedang terisi:", occupiedTables);
-
   } catch (error) {
     console.error("Gagal mengambil data meja dari Firebase:", error);
     showToast("Gagal memuat data meja");
@@ -1520,9 +1522,7 @@ function getSmokingIndicator() {
       <span id="smokingText"></span>
     `;
 
-    if (tableGrid?.parentNode) {
-      tableGrid.parentNode.insertBefore(indicator, tableGrid);
-    }
+    tableGrid.parentNode.insertBefore(indicator, tableGrid);
   }
 
   return indicator;
@@ -1532,8 +1532,6 @@ function updateSmokingIndicator(area) {
   const indicator = getSmokingIndicator();
   const icon = document.getElementById("smokingIcon");
   const text = document.getElementById("smokingText");
-
-  if (!indicator || !icon || !text) return;
 
   if (area === "Indoor1") {
     indicator.className = "smoking-info non-smoking";
@@ -1553,10 +1551,6 @@ function updateSmokingIndicator(area) {
 function renderTables(area) {
   tableArea = area;
   selectedTable = "";
-  tableNumber = "";
-
-  const tableBanner = document.querySelector(".table-banner");
-  tableBanner?.classList.remove("confirmed");
 
   const currentAreaName = areaNames[area] || area;
 
@@ -1570,16 +1564,8 @@ function renderTables(area) {
 
   updateSmokingIndicator(area);
 
-  if (selectedTableText) {
-    selectedTableText.textContent = "BELUM ADA MEJA YANG DIPILIH";
-  }
-
-  if (confirmTableBtn) {
-    confirmTableBtn.disabled = true;
-  }
-
-  if (!tableGrid) return;
-
+  selectedTableText.textContent = "BELUM ADA MEJA YANG DIPILIH";
+  confirmTableBtn.disabled = true;
   tableGrid.innerHTML = "";
 
   const areaTables = tables[area] || [];
@@ -1594,7 +1580,7 @@ function renderTables(area) {
   }
 
   areaTables.forEach(number => {
-    const occupied = occupiedTables.includes(`${area}:${number}`);
+    const occupied = occupiedTables.includes(number);
 
     const button = document.createElement("button");
     button.type = "button";
@@ -1653,12 +1639,11 @@ confirmTableBtn.addEventListener("click", () => {
   tableNumber = selectedTable;
 
   tableLabel.textContent =
-    `MEJA ${tableNumber} · ${(areaNames[tableArea] || tableArea).toUpperCase()}`;
+    `MEJA ${tableNumber} · ${areaNames[tableArea].toUpperCase()}`;
 
-  const tableBanner = document.querySelector(".table-banner");
-  tableBanner?.classList.add("confirmed");
+  document.querySelector(".table-banner").classList.add("confirmed");
 
-  tableBanner?.scrollIntoView({
+  document.querySelector(".table-banner").scrollIntoView({
     behavior: "smooth",
     block: "center"
   });
@@ -1674,9 +1659,9 @@ document.getElementById("changeTableBtn").addEventListener("click", () => {
   tableNumber = "";
   selectedTable = "";
 
-  document.querySelector(".table-banner")?.classList.remove("confirmed");
+  document.querySelector(".table-banner").classList.remove("confirmed");
 
-  document.querySelector(".table-picker")?.scrollIntoView({
+  document.querySelector(".table-picker").scrollIntoView({
     behavior: "smooth",
     block: "center"
   });
@@ -1689,14 +1674,7 @@ document.getElementById("changeTableBtn").addEventListener("click", () => {
 function showToast(message) {
   const toast = document.getElementById("toast");
 
-  if (!toast) return;
-
-  const toastText = toast.querySelector("span");
-
-  if (toastText) {
-    toastText.textContent = message;
-  }
-
+  toast.querySelector("span").textContent = message;
   toast.classList.add("show");
 
   setTimeout(() => {
@@ -1718,4 +1696,5 @@ document.querySelectorAll(".area-btn").forEach(btn => {
   btn.classList.toggle("active", btn.dataset.area === "Indoor1");
 });
 
+console.log("PASEBANAN Coffee siap!");
 console.log("PASEBANAN Coffee siap!");
