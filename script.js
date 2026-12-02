@@ -1126,80 +1126,60 @@ document.querySelectorAll('input[name="payment"]').forEach(input => {
 // SIMPAN PESANAN KE SUPABASE
 // =============================================
 
-async function saveOrderToSupabase(order) {
-  if (
-    typeof supabaseClient === "undefined" ||
-    !supabaseClient
-  ) {
-    throw new Error("Koneksi Supabase belum tersedia. Periksa supabase.js.");
-  }
 
-  // 1. Simpan data utama pesanan
-  const { error: orderError } = await supabaseClient
-    .from("orders")
-    .insert({
-      id: order.databaseId,
-      order_number: order.orderNumber,
-      customer_name: order.customer,
-      total: order.total,
-      table_number: order.table,
-      area: order.area,
-      order_note: order.note,
-      status: order.status
-    });
+async function saveOrderToFirebase(order) {
+  const batch = writeBatch(db);
 
-  if (orderError) {
-    throw new Error("Gagal menyimpan pesanan: " + orderError.message);
-  }
+  // 1. Data utama pesanan
+  const orderRef = doc(db, "orders", order.databaseId);
 
-  // 2. Simpan detail setiap menu yang dipesan
-  const orderItems = order.items.map(item => ({
-    order_id: order.databaseId,
-    menu_item_id: null,
-    product_name: item.name,
-    quantity: item.quantity,
-    price: item.unitPrice,
-    subtotal: item.unitPrice * item.quantity,
-    customizations: item.toppings || [],
-    item_note: item.notes || ""
-  }));
+  batch.set(orderRef, {
+    order_number: order.orderNumber,
+    customer_name: order.customer,
+    total: Number(order.total),
+    table_number: String(order.table),
+    area: order.area,
+    order_note: order.note || "",
+    status: order.status,
+    created_at: serverTimestamp()
+  });
 
-  const { error: itemsError } = await supabaseClient
-    .from("order_items")
-    .insert(orderItems);
+  // 2. Detail menu yang dipesan
+  order.items.forEach((item) => {
+    const itemRef = doc(collection(db, "order_items"));
 
-  if (itemsError) {
-    console.error("Detail pesanan gagal disimpan:", itemsError);
-
-    throw new Error(
-      "Pesanan utama sudah tersimpan, tetapi detail menu gagal disimpan: " +
-      itemsError.message
-    );
-  }
-
-  // 3. Simpan informasi pembayaran
-  const { error: paymentError } = await supabaseClient
-    .from("payments")
-    .insert({
+    batch.set(itemRef, {
       order_id: order.databaseId,
-      payment_method: order.payment,
-      amount: order.total,
-      status: order.payment === "QRIS"
-        ? "Menunggu Verifikasi"
-        : "Belum Dibayar"
+      menu_item_id: null,
+      product_name: item.name,
+      quantity: Number(item.quantity),
+      price: Number(item.unitPrice),
+      subtotal: Number(item.unitPrice) * Number(item.quantity),
+      customizations: item.toppings || [],
+      item_note: item.notes || "",
+      created_at: serverTimestamp()
     });
+  });
 
-  if (paymentError) {
-    console.error("Data pembayaran gagal disimpan:", paymentError);
+  // 3. Informasi pembayaran
+  const paymentRef = doc(collection(db, "payments"));
 
-    throw new Error(
-      "Pesanan dan detail menu sudah tersimpan, tetapi data pembayaran gagal: " +
-      paymentError.message
-    );
-  }
+  batch.set(paymentRef, {
+    order_id: order.databaseId,
+    payment_method: order.payment,
+    amount: Number(order.total),
+    status: order.payment === "QRIS"
+      ? "Menunggu Verifikasi"
+      : "Belum Dibayar",
+    created_at: serverTimestamp()
+  });
+
+  // Simpan ketiga jenis data secara bersamaan
+  await batch.commit();
 
   return true;
 }
+
 
 // =============================================
 // SUBMIT PESANAN
