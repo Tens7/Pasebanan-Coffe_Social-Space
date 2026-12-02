@@ -1,13 +1,10 @@
-
 import { db } from "./firebase.js";
-import { adminAuthReady } from "./auth.js";
 
 import {
   collection,
-  getDocs,
+  onSnapshot,
   doc,
   updateDoc,
-  writeBatch,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
