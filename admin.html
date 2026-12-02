@@ -4,124 +4,270 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
   <title>Admin Dashboard | PASEBANAN</title>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <!-- Font Awesome -->
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+  >
+
+  <!-- Google Fonts -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap"
+    rel="stylesheet"
+  >
+
+  <!-- Admin CSS -->
   <link rel="stylesheet" href="admin.css">
 </head>
+
 <body>
+
+  <!-- SIDEBAR -->
   <aside class="sidebar">
+
     <a class="brand" href="./admin.html">
-      <span class="brand-icon">☕</span>
-      <span>PASEBANAN<small>ADMIN PANEL</small></span>
+      <span class="brand-icon">
+        <i class="fa-solid fa-mug-hot"></i>
+      </span>
+
+      <span>
+        PASEBANAN
+        <small>ADMIN PANEL</small>
+      </span>
     </a>
 
     <div class="side-label">MENU UTAMA</div>
+
     <nav class="side-nav">
-      <button class="nav-item active" data-page="dashboard"><span>▦</span> Dashboard</button>
-      <button class="nav-item" data-page="orders"><span>▤</span> Pesanan <b id="orderBadge">0</b></button>
-      <button class="nav-item" data-page="payments"><span>▧</span> Pembayaran</button>
-      <button class="nav-item" data-page="tables"><span>▦</span> Manajemen Meja</button>
+      <button class="nav-item active" data-page="dashboard">
+        <span>▦</span>
+        Dashboard
+      </button>
+
+      <button class="nav-item" data-page="orders">
+        <span>▤</span>
+        Pesanan
+        <b id="orderBadge">0</b>
+      </button>
+
+      <button class="nav-item" data-page="payments">
+        <span>▧</span>
+        Pembayaran
+      </button>
+
+      <button class="nav-item" data-page="tables">
+        <span>▦</span>
+        Manajemen Meja
+      </button>
     </nav>
 
     <div class="sidebar-bottom">
+
       <div class="admin-profile">
         <div class="avatar">A</div>
-        <div><strong>Administrator</strong><small>Admin Pasebanan</small></div>
+
+        <div>
+          <strong>Administrator</strong>
+          <small>Admin Pasebanan</small>
+        </div>
       </div>
+
       <div class="admin-mode-label">
-      <span class="online-dot"></span>
-      Mode Demo Admin
+        <span class="online-dot"></span>
+        Mode Demo Admin
+      </div>
+
     </div>
+
   </aside>
 
+
+  <!-- MAIN CONTENT -->
   <main class="main">
+
+    <!-- TOPBAR -->
     <header class="topbar">
+
       <div>
-        <span class="top-eyebrow">PASEBANAN COFFEE & SOCIAL SPACE</span>
+        <span class="top-eyebrow">
+          PASEBANAN COFFEE & SOCIAL SPACE
+        </span>
+
         <h1 id="pageTitle">Dashboard</h1>
       </div>
-      <button id="refreshOrders" class="refresh-button">↻ <span>Refresh data</span></button>
+
+      <button id="refreshOrders" class="refresh-button">
+        ↻ <span>Refresh data</span>
+      </button>
+
     </header>
 
+
+    <!-- DASHBOARD -->
     <section class="page active" id="page-dashboard">
+
       <div class="welcome">
         <div>
           <span>ADMINISTRATOR OVERVIEW</span>
           <h2>Selamat bekerja!</h2>
-          <p>Pantau aktivitas pesanan dan operasional PASEBANAN hari ini.</p>
+          <p>
+            Pantau aktivitas pesanan dan operasional PASEBANAN hari ini.
+          </p>
         </div>
+
         <div class="welcome-mark">P.</div>
       </div>
 
+
+      <!-- STATISTIK -->
       <div class="stats">
+
         <article class="stat-card">
           <span class="stat-icon blue">▤</span>
-          <p>Total Pesanan</p><strong id="totalOrders">0</strong><small>Semua pesanan masuk</small>
+          <p>Total Pesanan</p>
+          <strong id="totalOrders">0</strong>
+          <small>Semua pesanan masuk</small>
         </article>
+
         <article class="stat-card">
           <span class="stat-icon yellow">◷</span>
-          <p>Pesanan Aktif</p><strong id="pendingOrders">0</strong><small>Belum selesai atau batal</small>
+          <p>Pesanan Aktif</p>
+          <strong id="pendingOrders">0</strong>
+          <small>Belum selesai atau batal</small>
         </article>
+
         <article class="stat-card">
           <span class="stat-icon green">Rp</span>
-          <p>Pendapatan Terverifikasi</p><strong id="totalPayments">Rp0</strong><small>Pembayaran berstatus lunas</small>
+          <p>Pendapatan Terverifikasi</p>
+          <strong id="totalPayments">Rp0</strong>
+          <small>Pembayaran berstatus lunas</small>
         </article>
+
         <article class="stat-card">
           <span class="stat-icon purple">▦</span>
-          <p>Meja Tersedia</p><strong id="availableTables">0</strong><small>Meja yang dapat dipilih</small>
+          <p>Meja Tersedia</p>
+          <strong id="availableTables">0</strong>
+          <small>Meja yang dapat dipilih</small>
         </article>
+
       </div>
 
+
+      <!-- PESANAN TERBARU -->
       <section class="panel-card">
+
         <div class="section-heading">
-          <div><h2>Pesanan Terbaru</h2><p>Pesanan yang baru masuk ke sistem</p></div>
-          <button class="text-button" data-goto="orders">Lihat semua →</button>
+          <div>
+            <h2>Pesanan Terbaru</h2>
+            <p>Pesanan yang baru masuk ke sistem</p>
+          </div>
+
+          <button class="text-button" data-goto="orders">
+            Lihat semua →
+          </button>
         </div>
+
         <div id="recentOrders" class="table-wrap"></div>
+
       </section>
+
     </section>
 
+
+    <!-- DAFTAR PESANAN -->
     <section class="page" id="page-orders">
+
       <section class="panel-card">
+
         <div class="section-heading">
-          <div><h2>Daftar Pesanan</h2><p>Kelola status dan detail pesanan pelanggan</p></div>
+          <div>
+            <h2>Daftar Pesanan</h2>
+            <p>Kelola status dan detail pesanan pelanggan</p>
+          </div>
         </div>
+
         <div id="allOrders" class="table-wrap"></div>
+
       </section>
+
     </section>
 
+
+    <!-- PEMBAYARAN -->
     <section class="page" id="page-payments">
+
       <section class="panel-card">
+
         <div class="section-heading">
-          <div><h2>Verifikasi Pembayaran</h2><p>Periksa pembayaran QRIS dan pembayaran tunai</p></div>
+          <div>
+            <h2>Verifikasi Pembayaran</h2>
+            <p>Periksa pembayaran QRIS dan pembayaran tunai</p>
+          </div>
         </div>
+
         <div id="allPayments" class="table-wrap"></div>
+
       </section>
+
     </section>
 
+
+    <!-- MANAJEMEN MEJA -->
     <section class="page" id="page-tables">
+
       <section class="panel-card">
+
         <div class="section-heading">
-          <div><h2>Manajemen Meja</h2><p>Atur ketersediaan meja di setiap area</p></div>
+          <div>
+            <h2>Manajemen Meja</h2>
+            <p>Atur ketersediaan meja di setiap area</p>
+          </div>
         </div>
+
         <div id="tableManagement" class="table-management"></div>
+
       </section>
+
     </section>
 
+
+    <!-- MODAL DETAIL PESANAN -->
     <div id="detailModal" class="modal">
+
       <div class="modal-card">
+
         <div class="modal-heading">
-          <div><span>ORDER INFORMATION</span><h2>Detail Pesanan</h2></div>
-          <button id="closeDetail" class="close-button">×</button>
+          <div>
+            <span>ORDER INFORMATION</span>
+            <h2>Detail Pesanan</h2>
+          </div>
+
+          <button id="closeDetail" class="close-button">
+            ×
+          </button>
         </div>
+
         <div id="orderDetailContent"></div>
+
       </div>
+
     </div>
 
+
+    <!-- TOAST NOTIFICATION -->
     <div id="toast" class="toast"></div>
+
   </main>
 
+
+  <!-- ADMIN JAVASCRIPT -->
   <script type="module" src="admin.js"></script>
+
 </body>
 </html>
