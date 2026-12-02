@@ -10,7 +10,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyD60HkpZ9ZIgf6up4V1SSlZ3JUUKJ56myw",
+  apiKey: "AIzaSyD60HkpZ9Igf6up4V1SSlZ3JUUKJ56myw",
   authDomain: "pasebanan-coffe.firebaseapp.com",
   projectId: "pasebanan-coffe",
   storageBucket: "pasebanan-coffe.firebasestorage.app",
