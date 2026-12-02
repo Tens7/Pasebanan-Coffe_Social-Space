@@ -5,7 +5,8 @@ import {
   onSnapshot,
   doc,
   updateDoc,
-  serverTimestamp
+  serverTimestamp,
+  writeBatch
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 // =====================================
@@ -121,68 +122,118 @@ function getAreaName(area) {
 }
 
 // =====================================
-// AMBIL DATA FIRESTORE
+// REALTIME FIRESTORE
 // =====================================
 
-async function loadAdminData() {
-  if (loading) return;
-  loading = true;
+let unsubscribers = [];
 
-  $("refreshOrders").disabled = true;
-  $("refreshOrders").textContent = "Memuat...";
+function sortOrders() {
+  orders.sort((a, b) => {
+    const dateA = a.created_at?.toMillis?.() || 0;
+    const dateB = b.created_at?.toMillis?.() || 0;
+    return dateB - dateA;
+  });
+}
 
-  try {
-    const [
-      orderSnapshot,
-      itemSnapshot,
-      paymentSnapshot,
-      tableSnapshot
-    ] = await Promise.all([
-      getDocs(collection(db, "orders")),
-      getDocs(collection(db, "order_items")),
-      getDocs(collection(db, "payments")),
-      getDocs(collection(db, "cafe_tables"))
-    ]);
+function renderAllData() {
+  sortOrders();
 
-    orders = orderSnapshot.docs.map(item => ({
-      id: item.id,
-      ...item.data()
-    }));
+  renderDashboard();
+  renderOrders();
+  renderPayments();
+  renderTables();
+}
 
-    orderItems = itemSnapshot.docs.map(item => ({
-      id: item.id,
-      ...item.data()
-    }));
+function startRealtimeListeners() {
+  const refreshButton = $("refreshOrders");
 
-    payments = paymentSnapshot.docs.map(item => ({
-      id: item.id,
-      ...item.data()
-    }));
+  refreshButton.disabled = true;
+  refreshButton.textContent = "Menghubungkan...";
 
-    tables = tableSnapshot.docs.map(item => ({
-      id: item.id,
-      ...item.data()
-    }));
+  // PESANAN
+  const ordersListener = onSnapshot(
+    collection(db, "orders"),
+    snapshot => {
+      orders = snapshot.docs.map(item => ({
+        id: item.id,
+        ...item.data()
+      }));
 
-    orders.sort((a, b) => {
-      const dateA = a.created_at?.toMillis?.() || 0;
-      const dateB = b.created_at?.toMillis?.() || 0;
-      return dateB - dateA;
-    });
+      renderAllData();
 
-    renderDashboard();
-    renderOrders();
-    renderPayments();
-    renderTables();
+      refreshButton.disabled = false;
+      refreshButton.innerHTML = "↻ <span>Refresh data</span>";
+    },
+    error => {
+      console.error("Realtime orders gagal:", error);
+      showToast("Gagal mengambil data pesanan.");
+      refreshButton.disabled = false;
+    }
+  );
 
-  } catch (error) {
-    console.error("Gagal memuat data admin:", error);
-    showToast("Gagal mengambil data. Periksa koneksi dan Firestore Rules.");
-  } finally {
-    loading = false;
-    $("refreshOrders").disabled = false;
-    $("refreshOrders").innerHTML = "↻ <span>Refresh data</span>";
-  }
+  // DETAIL MENU
+  const itemsListener = onSnapshot(
+    collection(db, "order_items"),
+    snapshot => {
+      orderItems = snapshot.docs.map(item => ({
+        id: item.id,
+        ...item.data()
+      }));
+
+      renderAllData();
+    },
+    error => {
+      console.error("Realtime order_items gagal:", error);
+      showToast("Gagal mengambil detail pesanan.");
+    }
+  );
+
+  // PEMBAYARAN
+  const paymentsListener = onSnapshot(
+    collection(db, "payments"),
+    snapshot => {
+      payments = snapshot.docs.map(item => ({
+        id: item.id,
+        ...item.data()
+      }));
+
+      renderAllData();
+    },
+    error => {
+      console.error("Realtime payments gagal:", error);
+      showToast("Gagal mengambil data pembayaran.");
+    }
+  );
+
+  // MEJA
+  const tablesListener = onSnapshot(
+    collection(db, "cafe_tables"),
+    snapshot => {
+      tables = snapshot.docs.map(item => ({
+        id: item.id,
+        ...item.data()
+      }));
+
+      renderAllData();
+    },
+    error => {
+      console.error("Realtime meja gagal:", error);
+      showToast("Gagal mengambil data meja.");
+    }
+  );
+
+  unsubscribers = [
+    ordersListener,
+    itemsListener,
+    paymentsListener,
+    tablesListener
+  ];
+}
+
+// Tombol refresh hanya untuk menggambar ulang data terbaru
+function refreshAdminData() {
+  renderAllData();
+  showToast("Data sudah diperbarui otomatis melalui Firebase.");
 }
 
 // =====================================
@@ -635,20 +686,20 @@ $("detailModal").addEventListener("click", event => {
   }
 });
 
-$("refreshOrders").addEventListener("click", loadAdminData);
+$("refreshOrders").addEventListener("click", refreshAdminData);
 
 // =====================================
 // MULAI APLIKASI
 // =====================================
 
-async function startAdmin() {
-  const authorized = await adminAuthReady;
-  if (!authorized) return;
-
-  await loadAdminData();
-
-  // Perbarui data otomatis setiap 20 detik.
-  setInterval(loadAdminData, 20000);
+function startAdmin() {
+  startRealtimeListeners();
 }
+
+startAdmin();
+
+window.addEventListener("beforeunload", () => {
+  unsubscribers.forEach(unsubscribe => unsubscribe());
+});
 
 startAdmin();
