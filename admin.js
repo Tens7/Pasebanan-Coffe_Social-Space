@@ -1,106 +1,54 @@
 
-// =============================================
-// PASEBANAN COFFEE & SOCIAL SPACE
-// ADMIN DASHBOARD
-// =============================================
+import { db } from "./firebase.js";
+import { adminAuthReady } from "./auth.js";
 
-const money = value => new Intl.NumberFormat("id-ID", {
-  style: "currency",
-  currency: "IDR",
-  maximumFractionDigits: 0
-}).format(Number(value) || 0);
+import {
+  collection,
+  getDocs,
+  doc,
+  updateDoc,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-const escapeHTML = value => String(value ?? "-").replace(/[&<>"']/g, char => ({
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#039;"
-})[char]);
+const $ = (id) => document.getElementById(id);
 
-let ordersData = [];
-let orderItemsData = [];
-let paymentsData = [];
-let tablesData = [];
-let loading = false;
-let refreshTimer = null;
+let orders = [];
+let orderItems = [];
+let payments = [];
+let tables = [];
 
-// =============================================
-// NAVIGASI
-// =============================================
+const ORDER_STATUSES = [
+  "Menunggu Konfirmasi",
+  "Diproses",
+  "Siap Diambil",
+  "Selesai",
+  "Dibatalkan"
+];
 
-function openPage(page) {
-  const target = document.getElementById(page);
-  if (!target) return;
-
-  document.querySelectorAll(".page").forEach(section => {
-    section.classList.remove("active");
-  });
-
-  target.classList.add("active");
-
-  document.querySelectorAll(".nav-item").forEach(button => {
-    button.classList.toggle(
-      "active",
-      button.dataset.page === page
-    );
-  });
-
-  const titles = {
-    dashboard: "Dashboard",
-    orders: "Manajemen Pesanan",
-    payments: "Pembayaran",
-    menus: "Manajemen Menu",
-    tables: "Manajemen Meja"
-  };
-
-  document.getElementById("pageTitle").textContent =
-    titles[page] || "Dashboard";
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
 }
 
-document.addEventListener("click", event => {
-  const navButton = event.target.closest(".nav-item");
-  const gotoButton = event.target.closest("[data-goto]");
-
-  if (navButton) {
-    openPage(navButton.dataset.page);
-  }
-
-  if (gotoButton) {
-    openPage(gotoButton.dataset.goto);
-  }
-});
-
-window.openPage = openPage;
-
-// =============================================
-// FORMAT DATA
-// =============================================
-
-function getOrderStatus(order) {
-  return order.status || "Menunggu Konfirmasi";
-}
-
-function getOrderNumber(order) {
-  return order.order_number || order.id || "-";
-}
-
-function getCustomerName(order) {
-  return order.customer_name || "-";
-}
-
-function getTableNumber(order) {
-  return order.table_number || "-";
-}
-
-function getOrderTotal(order) {
-  return order.total ?? 0;
+function formatRupiah(value) {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0
+  }).format(Number(value) || 0);
 }
 
 function formatDate(value) {
   if (!value) return "-";
 
-  const date = new Date(value);
+  const date = value?.toDate
+    ? value.toDate()
+    : new Date(value);
 
   if (Number.isNaN(date.getTime())) return "-";
 
@@ -111,100 +59,73 @@ function formatDate(value) {
 }
 
 function statusClass(status) {
-  const value = String(status || "").toLowerCase();
-
-  if (
-    value.includes("selesai") ||
-    value.includes("lunas") ||
-    value.includes("terverifikasi") ||
-    value.includes("dibayar")
-  ) return "success";
-
-  if (
-    value.includes("batal") ||
-    value.includes("gagal")
-  ) return "danger";
-
-  return "";
+  return String(status || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 }
 
-// =============================================
-// MEMUAT DATABASE
-// =============================================
+function showError(message) {
+  alert(message);
+}
 
 async function loadAdminData() {
-  if (loading) return;
-
-  if (!supabaseClient) {
-    showAdminError("Koneksi Supabase tidak tersedia.");
-    return;
-  }
-
-  loading = true;
-
-  const refreshButton = document.getElementById("refreshOrders");
-
-  if (refreshButton) {
-    refreshButton.disabled = true;
-    refreshButton.innerHTML =
-      '<i class="fa-solid fa-spinner fa-spin"></i> Memuat...';
-  }
-
   try {
     const [
-      ordersResult,
-      itemsResult,
-      paymentsResult,
-      tablesResult
+      orderSnapshot,
+      itemSnapshot,
+      paymentSnapshot,
+      tableSnapshot
     ] = await Promise.all([
-      supabaseClient
-        .from("orders")
-        .select("*")
-        .order("created_at", { ascending: false }),
-
-      supabaseClient
-        .from("order_items")
-        .select("*"),
-
-      supabaseClient
-        .from("payments")
-        .select("*")
-        .order("created_at", { ascending: false }),
-
-      supabaseClient
-        .from("cafe_tables")
-        .select("*")
+      getDocs(collection(db, "orders")),
+      getDocs(collection(db, "order_items")),
+      getDocs(collection(db, "payments")),
+      getDocs(collection(db, "cafe_tables"))
     ]);
 
-    if (ordersResult.error) {
-      throw new Error(
-        "Gagal mengambil pesanan: " +
-        ordersResult.error.message
-      );
-    }
+    orders = orderSnapshot.docs.map((item) => ({
+      id: item.id,
+      ...item.data()
+    }));
 
-    ordersData = ordersResult.data || [];
+    orderItems = itemSnapshot.docs.map((item) => ({
+      id: item.id,
+      ...item.data()
+    }));
 
-    if (itemsResult.error) {
-      console.error("Rincian pesanan:", itemsResult.error);
-      orderItemsData = [];
-    } else {
-      orderItemsData = itemsResult.data || [];
-    }
+    payments = paymentSnapshot.docs.map((item) => ({
+      id: item.id,
+      ...item.data()
+    }));
 
-    if (paymentsResult.error) {
-      console.error("Data pembayaran:", paymentsResult.error);
-      paymentsData = [];
-    } else {
-      paymentsData = paymentsResult.data || [];
-    }
+    tables = tableSnapshot.docs.map((item) => ({
+      id: item.id,
+      ...item.data()
+    }));
 
-    if (tablesResult.error) {
-      console.error("Data meja:", tablesResult.error);
-      tablesData = [];
-    } else {
-      tablesData = tablesResult.data || [];
-    }
+    orders.sort((a, b) => {
+      const dateA = a.created_at?.toDate
+        ? a.created_at.toDate().getTime()
+        : new Date(a.created_at || 0).getTime();
+
+      const dateB = b.created_at?.toDate
+        ? b.created_at.toDate().getTime()
+        : new Date(b.created_at || 0).getTime();
+
+      return dateB - dateA;
+    });
+
+    payments.sort((a, b) => {
+      const dateA = a.created_at?.toDate
+        ? a.created_at.toDate().getTime()
+        : new Date(a.created_at || 0).getTime();
+
+      const dateB = b.created_at?.toDate
+        ? b.created_at.toDate().getTime()
+        : new Date(b.created_at || 0).getTime();
+
+      return dateB - dateA;
+    });
 
     renderDashboard();
     renderOrders();
@@ -212,692 +133,294 @@ async function loadAdminData() {
     renderTables();
 
   } catch (error) {
-    console.error("Admin database error:", error);
-    showAdminError(error.message);
-
-  } finally {
-    loading = false;
-
-    if (refreshButton) {
-      refreshButton.disabled = false;
-      refreshButton.innerHTML =
-        '<i class="fa-solid fa-rotate"></i> Refresh';
-    }
+    console.error("Gagal memuat data admin:", error);
+    showError("Gagal mengambil data Firebase. Periksa koneksi dan Firestore Rules.");
   }
 }
 
-// =============================================
-// DASHBOARD STATISTIK
-// =============================================
-
+// DASHBOARD
 function renderDashboard() {
-  const pending = ordersData.filter(order => {
-    const status = getOrderStatus(order).toLowerCase();
+  const pending = orders.filter((order) =>
+    !["Selesai", "Dibatalkan"].includes(order.status)
+  );
 
-    return !status.includes("selesai") &&
-      !status.includes("batal");
-  }).length;
+  const unpaid = payments.filter((payment) =>
+    payment.status !== "Lunas"
+  );
 
-  const available = tablesData.filter(table => {
-    const status = String(table.status || "").toLowerCase();
+  if ($("totalOrders")) {
+    $("totalOrders").textContent = orders.length;
+  }
 
-    return [
-      "available",
-      "tersedia",
-      "kosong"
-    ].includes(status);
-  }).length;
+  if ($("pendingOrders")) {
+    $("pendingOrders").textContent = pending.length;
+  }
 
-  document.getElementById("totalOrders").textContent =
-    ordersData.length;
+  if ($("totalPayments")) {
+    $("totalPayments").textContent = formatRupiah(
+      payments
+        .filter((payment) => payment.status === "Lunas")
+        .reduce((sum, payment) => sum + Number(payment.amount || 0), 0)
+    );
+  }
 
-  document.getElementById("pendingOrders").textContent =
-    pending;
+  if ($("availableTables")) {
+    $("availableTables").textContent = tables.filter((table) =>
+      String(table.status || "").toLowerCase() === "tersedia"
+    ).length;
+  }
 
-  document.getElementById("totalPayments").textContent =
-    paymentsData.length;
+  const recentContainer = $("recentOrders");
 
-  document.getElementById("availableTables").textContent =
-    available;
+  if (recentContainer) {
+    const recent = orders.slice(0, 5);
 
-  document.getElementById("orderBadge").textContent =
-    pending;
-
-  const recent = ordersData.slice(0, 5);
-
-  document.getElementById("recentOrders").innerHTML =
-    recent.length
-      ? recent.map(order => `
-          <tr>
-            <td>
-              <strong>${escapeHTML(getOrderNumber(order))}</strong>
-            </td>
-            <td>${escapeHTML(getCustomerName(order))}</td>
-            <td>${escapeHTML(getTableNumber(order))}</td>
-            <td>${money(getOrderTotal(order))}</td>
-            <td>
-              <span class="status ${statusClass(getOrderStatus(order))}">
-                ${escapeHTML(getOrderStatus(order))}
-              </span>
-            </td>
-          </tr>
+    recentContainer.innerHTML = recent.length
+      ? recent.map((order) => `
+          <div class="recent-order-item">
+            <div>
+              <strong>${escapeHTML(order.order_number || order.id)}</strong>
+              <p>${escapeHTML(order.customer_name || "Pelanggan")}</p>
+            </div>
+            <span class="status-badge ${statusClass(order.status)}">
+              ${escapeHTML(order.status || "Belum ada status")}
+            </span>
+          </div>
         `).join("")
-      : `<tr><td colspan="5">Belum ada pesanan masuk.</td></tr>`;
+      : "<p>Belum ada pesanan.</p>";
+  }
 }
 
-// =============================================
-// RINCIAN PESANAN
-// =============================================
+// PESANAN
+function renderOrders() {
+  const container = $("allOrders");
+  if (!container) return;
 
-function getOrderItems(orderId) {
-  return orderItemsData.filter(item =>
-    String(item.order_id) === String(orderId)
-  );
-}
+  container.innerHTML = orders.length
+    ? orders.map((order) => `
+        <div class="order-card">
+          <div class="order-card-header">
+            <div>
+              <h3>${escapeHTML(order.order_number || order.id)}</h3>
+              <p>${escapeHTML(order.customer_name || "Pelanggan")}</p>
+            </div>
 
-function formatCustomizations(value) {
-  if (!value) return "-";
-
-  if (typeof value === "string") {
-    try {
-      value = JSON.parse(value);
-    } catch {
-      return escapeHTML(value);
-    }
-  }
-
-  if (Array.isArray(value)) {
-    if (!value.length) return "-";
-
-    return value.map(item => {
-      if (typeof item === "object" && item !== null) {
-        return Object.entries(item)
-          .map(([key, val]) =>
-            `${escapeHTML(key)}: ${escapeHTML(val)}`
-          )
-          .join(", ");
-      }
-
-      return escapeHTML(item);
-    }).join(", ");
-  }
-
-  if (typeof value === "object") {
-    return Object.entries(value)
-      .map(([key, val]) =>
-        `${escapeHTML(key)}: ${escapeHTML(val)}`
-      ).join(", ");
-  }
-
-  return escapeHTML(value);
-}
-
-function showOrderDetail(orderId) {
-  const order = ordersData.find(item =>
-    String(item.id) === String(orderId)
-  );
-
-  if (!order) return;
-
-  const items = getOrderItems(order.id);
-
-  const itemRows = items.length
-    ? items.map(item => `
-        <div class="admin-detail-item">
-          <div>
-            <strong>${escapeHTML(item.product_name || "Menu")}</strong>
-
-            <small>
-              ${Number(item.quantity) || 0} x ${money(item.price)}
-            </small>
-
-            <small>
-              Pilihan: ${formatCustomizations(item.customizations)}
-            </small>
-
-            ${item.item_note ? `
-              <small>
-                Catatan: ${escapeHTML(item.item_note)}
-              </small>
-            ` : ""}
+            <span class="status-badge ${statusClass(order.status)}">
+              ${escapeHTML(order.status || "-")}
+            </span>
           </div>
 
-          <strong>${money(item.subtotal)}</strong>
+          <div class="order-card-info">
+            <span>Meja: ${escapeHTML(order.table_number || "-")}</span>
+            <span>${escapeHTML(order.area || "-")}</span>
+            <span>${formatDate(order.created_at)}</span>
+            <strong>${formatRupiah(order.total)}</strong>
+          </div>
+
+          <div class="order-card-actions">
+            <button type="button" data-detail="${escapeHTML(order.id)}">
+              Detail
+            </button>
+
+            <select data-status="${escapeHTML(order.id)}">
+              ${ORDER_STATUSES.map((status) => `
+                <option value="${escapeHTML(status)}"
+                  ${order.status === status ? "selected" : ""}>
+                  ${escapeHTML(status)}
+                </option>
+              `).join("")}
+            </select>
+          </div>
         </div>
       `).join("")
-    : "<p>Rincian menu belum tersedia.</p>";
+    : "<p>Belum ada pesanan masuk.</p>";
 
-  document.getElementById("orderDetailModal")?.remove();
+  container.querySelectorAll("[data-detail]").forEach((button) => {
+    button.addEventListener("click", () => {
+      showOrderDetail(button.dataset.detail);
+    });
+  });
+
+  container.querySelectorAll("[data-status]").forEach((select) => {
+    select.addEventListener("change", async () => {
+      await updateOrderStatus(select.dataset.status, select.value);
+    });
+  });
+}
+
+async function updateOrderStatus(orderId, status) {
+  if (!ORDER_STATUSES.includes(status)) return;
+
+  try {
+    await updateDoc(doc(db, "orders", orderId), {
+      status,
+      updated_at: serverTimestamp()
+    });
+
+    await loadAdminData();
+  } catch (error) {
+    console.error("Gagal memperbarui pesanan:", error);
+    showError("Status pesanan gagal diperbarui.");
+  }
+}
+
+// DETAIL PESANAN
+function showOrderDetail(orderId) {
+  const order = orders.find((item) => item.id === orderId);
+  if (!order) return;
+
+  const items = orderItems.filter((item) =>
+    item.order_id === orderId
+  );
+
+  const itemHTML = items.length
+    ? items.map((item) => `
+        <div class="detail-item">
+          <div>
+            <strong>${escapeHTML(item.product_name || "Menu")}</strong>
+            <p>Jumlah: ${Number(item.quantity || 0)}</p>
+            <p>${escapeHTML(
+              typeof item.customizations === "string"
+                ? item.customizations
+                : JSON.stringify(item.customizations || {})
+            )}</p>
+            <p>${escapeHTML(item.item_note || "")}</p>
+          </div>
+          <strong>${formatRupiah(item.subtotal)}</strong>
+        </div>
+      `).join("")
+    : "<p>Detail menu belum tersedia.</p>";
 
   const modal = document.createElement("div");
-  modal.id = "orderDetailModal";
+  modal.className = "order-detail-modal";
 
   modal.innerHTML = `
-    <div class="admin-modal-backdrop">
-      <div class="admin-modal">
+    <div class="order-detail-content">
+      <button type="button" class="modal-close">&times;</button>
 
-        <div class="admin-modal-heading">
-          <div>
-            <h2>Detail Pesanan</h2>
-            <p>${escapeHTML(getOrderNumber(order))}</p>
-          </div>
+      <h2>Detail Pesanan</h2>
 
-          <button class="admin-close" id="closeOrderModal">
-            &times;
-          </button>
-        </div>
+      <p><strong>Nomor:</strong> ${escapeHTML(order.order_number || order.id)}</p>
+      <p><strong>Nama:</strong> ${escapeHTML(order.customer_name || "-")}</p>
+      <p><strong>Meja:</strong> ${escapeHTML(order.table_number || "-")}</p>
+      <p><strong>Area:</strong> ${escapeHTML(order.area || "-")}</p>
+      <p><strong>Tanggal:</strong> ${formatDate(order.created_at)}</p>
+      <p><strong>Status:</strong> ${escapeHTML(order.status || "-")}</p>
+      <p><strong>Catatan:</strong> ${escapeHTML(order.order_note || "-")}</p>
 
-        <div class="admin-detail-info">
-          <p>
-            <strong>Pelanggan:</strong>
-            ${escapeHTML(getCustomerName(order))}
-          </p>
+      <hr>
 
-          <p>
-            <strong>Meja:</strong>
-            ${escapeHTML(getTableNumber(order))}
-          </p>
+      <h3>Daftar Menu</h3>
+      ${itemHTML}
 
-          <p>
-            <strong>Area:</strong>
-            ${escapeHTML(order.area || "-")}
-          </p>
+      <hr>
 
-          <p>
-            <strong>Waktu:</strong>
-            ${escapeHTML(formatDate(order.created_at))}
-          </p>
-
-          <p>
-            <strong>Status:</strong>
-            ${escapeHTML(getOrderStatus(order))}
-          </p>
-
-          <p>
-            <strong>Catatan:</strong>
-            ${escapeHTML(order.order_note || "-")}
-          </p>
-        </div>
-
-        <h3>Daftar Menu</h3>
-
-        <div class="admin-detail-items">
-          ${itemRows}
-        </div>
-
-        <div class="admin-detail-total">
-          <span>Total Pembayaran</span>
-          <strong>${money(getOrderTotal(order))}</strong>
-        </div>
-
-      </div>
+      <h3>Total: ${formatRupiah(order.total)}</h3>
     </div>
   `;
 
   document.body.appendChild(modal);
 
-  document.getElementById("closeOrderModal").onclick = () => {
+  modal.querySelector(".modal-close").addEventListener("click", () => {
     modal.remove();
-  };
+  });
 
-  modal.querySelector(".admin-modal-backdrop").onclick = event => {
-    if (event.target === event.currentTarget) {
-      modal.remove();
-    }
-  };
+  modal.addEventListener("click", (event) => {
+    if (event.target === modal) modal.remove();
+  });
 }
 
-// =============================================
-// DAFTAR PESANAN
-// =============================================
-
-function renderOrders() {
-  const container = document.getElementById("allOrders");
-
-  if (!ordersData.length) {
-    container.innerHTML =
-      `<tr><td colspan="6">Belum ada pesanan masuk.</td></tr>`;
-    return;
-  }
-
-  container.innerHTML = ordersData.map(order => `
-    <tr>
-      <td>
-        <strong>${escapeHTML(getOrderNumber(order))}</strong>
-      </td>
-
-      <td>${escapeHTML(getCustomerName(order))}</td>
-
-      <td>
-        ${escapeHTML(getTableNumber(order))}
-        <small style="display:block;color:#8792a3">
-          ${escapeHTML(order.area || "")}
-        </small>
-      </td>
-
-      <td>${money(getOrderTotal(order))}</td>
-
-      <td>
-        <span class="status ${statusClass(getOrderStatus(order))}">
-          ${escapeHTML(getOrderStatus(order))}
-        </span>
-      </td>
-
-      <td>
-        <button
-          class="text-button"
-          data-detail="${escapeHTML(order.id)}"
-        >
-          Detail
-        </button>
-
-        <select
-          class="admin-status-select"
-          data-order-status="${escapeHTML(order.id)}"
-        >
-          <option value="">Ubah Status</option>
-
-          ${[
-            "Menunggu Konfirmasi",
-            "Diproses",
-            "Siap Diambil",
-            "Selesai",
-            "Dibatalkan"
-          ].map(status => `
-            <option
-              value="${status}"
-              ${getOrderStatus(order) === status ? "selected" : ""}
-            >
-              ${status}
-            </option>
-          `).join("")}
-        </select>
-      </td>
-    </tr>
-  `).join("");
-}
-
-// =============================================
-// UPDATE STATUS PESANAN
-// =============================================
-
-async function updateOrderStatus(orderId, newStatus) {
-  if (!newStatus) return;
-
-  const confirmed = confirm(
-    `Ubah status pesanan menjadi "${newStatus}"?`
-  );
-
-  if (!confirmed) {
-    renderOrders();
-    return;
-  }
-
-  const { error } = await supabaseClient
-    .from("orders")
-    .update({ status: newStatus })
-    .eq("id", orderId);
-
-  if (error) {
-    console.error(error);
-
-    alert(
-      "Gagal mengubah status pesanan: " +
-      error.message
-    );
-
-    renderOrders();
-    return;
-  }
-
-  alert("Status pesanan berhasil diperbarui.");
-
-  await loadAdminData();
-}
-
-// =============================================
-// DAFTAR PEMBAYARAN
-// =============================================
-
+// PEMBAYARAN
 function renderPayments() {
-  const container = document.getElementById("allPayments");
+  const container = $("allPayments");
+  if (!container) return;
 
-  if (!paymentsData.length) {
-    container.innerHTML =
-      `<tr><td colspan="5">Belum ada pembayaran.</td></tr>`;
-    return;
-  }
+  container.innerHTML = payments.length
+    ? payments.map((payment) => `
+        <div class="payment-card">
+          <div>
+            <h3>${escapeHTML(payment.order_id || "-")}</h3>
+            <p>Metode: ${escapeHTML(payment.payment_method || "-")}</p>
+            <p>Jumlah: ${formatRupiah(payment.amount)}</p>
+            <p>Status: ${escapeHTML(payment.status || "-")}</p>
+            <p>${formatDate(payment.created_at)}</p>
+          </div>
 
-  container.innerHTML = paymentsData.map(payment => {
-    const order = ordersData.find(item =>
-      String(item.id) === String(payment.order_id)
-    );
+          ${payment.status !== "Lunas" ? `
+            <button type="button" data-verify="${escapeHTML(payment.id)}">
+              Verifikasi
+            </button>
+          ` : "<span class='status-badge'>Lunas</span>"}
+        </div>
+      `).join("")
+    : "<p>Belum ada pembayaran.</p>";
 
-    const paid = [
-      "lunas",
-      "terverifikasi",
-      "dibayar",
-      "success",
-      "paid"
-    ].includes(String(payment.status || "").toLowerCase());
-
-    return `
-      <tr>
-        <td>
-          <strong>
-            ${escapeHTML(
-              order ? getOrderNumber(order) : payment.order_id
-            )}
-          </strong>
-        </td>
-
-        <td>${escapeHTML(payment.payment_method)}</td>
-
-        <td>${money(payment.amount)}</td>
-
-        <td>
-          <span class="status ${statusClass(payment.status)}">
-            ${escapeHTML(payment.status || "Menunggu")}
-          </span>
-        </td>
-
-        <td>
-          ${paid
-            ? '<span class="status success">Terverifikasi</span>'
-            : `
-              <button
-                class="primary-button"
-                data-verify-payment="${escapeHTML(payment.id)}"
-              >
-                Konfirmasi
-              </button>
-            `
-          }
-        </td>
-      </tr>
-    `;
-  }).join("");
+  container.querySelectorAll("[data-verify]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      await verifyPayment(button.dataset.verify);
+    });
+  });
 }
-
-// =============================================
-// VERIFIKASI PEMBAYARAN
-// =============================================
 
 async function verifyPayment(paymentId) {
-  const confirmed = confirm(
-    "Apakah pembayaran ini benar-benar sudah diterima?"
-  );
+  if (!confirm("Verifikasi pembayaran ini sebagai lunas?")) return;
 
-  if (!confirmed) return;
-
-  const { error } = await supabaseClient
-    .from("payments")
-    .update({
+  try {
+    await updateDoc(doc(db, "payments", paymentId), {
       status: "Lunas",
-      verified_at: new Date().toISOString()
-    })
-    .eq("id", paymentId);
+      verified_at: serverTimestamp()
+    });
 
-  if (error) {
-    console.error(error);
-
-    alert(
-      "Gagal memverifikasi pembayaran: " +
-      error.message
-    );
-
-    return;
+    await loadAdminData();
+  } catch (error) {
+    console.error("Gagal verifikasi pembayaran:", error);
+    showError("Pembayaran gagal diverifikasi.");
   }
-
-  alert("Pembayaran berhasil diverifikasi.");
-
-  await loadAdminData();
 }
 
-// =============================================
-// DAFTAR MEJA
-// =============================================
-
+// MEJA
 function renderTables() {
-  const container = document.getElementById("tableManagement");
+  const container = $("tableManagement");
+  if (!container) return;
 
-  if (!tablesData.length) {
-    container.innerHTML = "<p>Belum ada data meja.</p>";
-    return;
-  }
-
-  container.innerHTML = `
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Nomor Meja</th>
-            <th>Area</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          ${tablesData.map(table => `
-            <tr>
-              <td>
-                <strong>${escapeHTML(table.table_number)}</strong>
-              </td>
-
-              <td>${escapeHTML(table.area)}</td>
-
-              <td>
-                <span class="status ${statusClass(table.status)}">
-                  ${escapeHTML(table.status || "Tersedia")}
-                </span>
-              </td>
-            </tr>
-          `).join("")}
-        </tbody>
-      </table>
-    </div>
-  `;
+  container.innerHTML = tables.length
+    ? tables.map((table) => `
+        <div class="table-card">
+          <h3>Meja ${escapeHTML(table.table_number || table.id)}</h3>
+          <p>${escapeHTML(table.area || "-")}</p>
+          <span class="status-badge ${statusClass(table.status)}">
+            ${escapeHTML(table.status || "-")}
+          </span>
+        </div>
+      `).join("")
+    : "<p>Data meja belum tersedia di Firestore.</p>";
 }
 
-// =============================================
-// EVENT DETAIL DAN PEMBAYARAN
-// =============================================
+// REFRESH
+$("refreshOrders")?.addEventListener("click", loadAdminData);
 
-document.addEventListener("click", event => {
-  const detailButton = event.target.closest("[data-detail]");
-  const verifyButton = event.target.closest("[data-verify-payment]");
+// NAVIGASI SIDEBAR
+document.querySelectorAll("[data-section]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const target = button.dataset.section;
 
-  if (detailButton) {
-    showOrderDetail(detailButton.dataset.detail);
-  }
+    document.querySelectorAll(".admin-section").forEach((section) => {
+      section.classList.toggle("active", section.id === target);
+    });
 
-  if (verifyButton) {
-    verifyPayment(verifyButton.dataset.verifyPayment);
-  }
-});
-
-// =============================================
-// EVENT UBAH STATUS
-// =============================================
-
-document.addEventListener("change", event => {
-  const statusSelect = event.target.closest("[data-order-status]");
-
-  if (statusSelect && statusSelect.value) {
-    updateOrderStatus(
-      statusSelect.dataset.orderStatus,
-      statusSelect.value
-    );
-  }
-});
-
-// =============================================
-// TAMPILKAN ERROR
-// =============================================
-
-function showAdminError(message) {
-  document.getElementById("recentOrders").innerHTML = `
-    <tr>
-      <td colspan="5">${escapeHTML(message)}</td>
-    </tr>
-  `;
-
-  document.getElementById("allOrders").innerHTML = `
-    <tr>
-      <td colspan="6">${escapeHTML(message)}</td>
-    </tr>
-  `;
-}
-
-// =============================================
-// REFRESH MANUAL
-// =============================================
-
-document.getElementById("refreshOrders").addEventListener(
-  "click",
-  loadAdminData
-);
-
-// =============================================
-// STYLE MODAL DETAIL
-// =============================================
-
-const adminStyle = document.createElement("style");
-
-adminStyle.textContent = `
-  .admin-modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(15, 30, 50, .55);
-    z-index: 1000;
-    display: grid;
-    place-items: center;
-    padding: 20px;
-  }
-
-  .admin-modal {
-    background: white;
-    width: 100%;
-    max-width: 570px;
-    max-height: 85vh;
-    overflow-y: auto;
-    padding: 26px;
-    border-radius: 15px;
-    box-shadow: 0 15px 50px rgba(0,0,0,.15);
-  }
-
-  .admin-modal-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 22px;
-  }
-
-  .admin-modal-heading h2 {
-    color: #173f78;
-    font-size: 20px;
-  }
-
-  .admin-modal-heading p {
-    color: #8792a3;
-    font-size: 12px;
-    margin-top: 5px;
-  }
-
-  .admin-close {
-    border: none;
-    background: #f1f3f7;
-    border-radius: 50%;
-    width: 34px;
-    height: 34px;
-    font-size: 23px;
-    cursor: pointer;
-  }
-
-  .admin-detail-info {
-    background: #f5f7fb;
-    border-radius: 10px;
-    padding: 15px;
-    margin-bottom: 22px;
-  }
-
-  .admin-detail-info p {
-    font-size: 12px;
-    margin: 8px 0;
-    line-height: 1.5;
-  }
-
-  .admin-modal h3 {
-    color: #173f78;
-    font-size: 15px;
-    margin-bottom: 12px;
-  }
-
-  .admin-detail-item {
-    display: flex;
-    justify-content: space-between;
-    gap: 15px;
-    padding: 13px 0;
-    border-bottom: 1px solid #e9edf3;
-    font-size: 12px;
-  }
-
-  .admin-detail-item small {
-    display: block;
-    color: #8792a3;
-    margin-top: 5px;
-    white-space: normal;
-  }
-
-  .admin-detail-total {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 20px;
-    padding-top: 15px;
-    border-top: 2px solid #e9edf3;
-    color: #173f78;
-    font-size: 15px;
-  }
-
-  .admin-status-select {
-    margin: 5px;
-    padding: 8px;
-    border: 1px solid #e1e6ef;
-    border-radius: 7px;
-    font-family: inherit;
-    font-size: 11px;
-    max-width: 150px;
-  }
-
-  @media (max-width: 600px) {
-    .admin-modal {
-      padding: 19px;
-    }
-
-    .admin-status-select {
-      max-width: 120px;
-    }
-  }
-`;
-
-document.head.appendChild(adminStyle);
-
-// =============================================
-// MULAI SETELAH LOGIN TERVERIFIKASI
-// =============================================
-
-if (window.adminAuthReady) {
-  window.adminAuthReady.then(isAdmin => {
-    if (!isAdmin) return;
-
-    loadAdminData();
-
-    refreshTimer = setInterval(() => {
-      loadAdminData();
-    }, 15000);
-
-    console.log("PASEBANAN Admin Dashboard siap!");
+    document.querySelectorAll("[data-section]").forEach((item) => {
+      item.classList.toggle("active", item === button);
+    });
   });
-} else {
-  console.error("Sistem autentikasi admin belum dimuat.");
-}
+});
+
+// MULAI SETELAH ADMIN TERVERIFIKASI
+adminAuthReady.then((authorized) => {
+  if (!authorized) return;
+
+  loadAdminData();
+
+  setInterval(() => {
+    loadAdminData();
+  }, 15000);
+});
