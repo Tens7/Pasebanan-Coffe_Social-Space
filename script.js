@@ -1647,3 +1647,4 @@ document.querySelectorAll(".area-btn").forEach(btn => {
 });
 
 console.log("PASEBANAN Coffee siap!");
+}
