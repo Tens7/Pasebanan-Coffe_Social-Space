@@ -699,10 +699,9 @@ async function confirmPayment(paymentId) {
 
     if (order) {
       const initialStatuses = [
-        "Menunggu Konfirmasi",
-        "Menunggu Verifikasi Pembayaran",
-        "Menunggu Pembayaran"
-      ];
+      "Menunggu Konfirmasi",
+    "Menunggu Pembayaran"
+    ];
 
       const nextStatus = initialStatuses.includes(order.status)
         ? "Pesanan Diterima"
