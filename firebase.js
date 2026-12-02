@@ -2,15 +2,11 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 
 import {
-  getAuth
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
-
-import {
   getFirestore
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyD60HkpZ9Igf6up4V1SSlZ3JUUKJ56myw",
+  apiKey: "AIzaSyD60HkpzZ9Igf6up4V1SSlZ3JUUKJ56myw",
   authDomain: "pasebanan-coffe.firebaseapp.com",
   projectId: "pasebanan-coffe",
   storageBucket: "pasebanan-coffe.firebasestorage.app",
@@ -21,16 +17,5 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
-export const auth = getAuth(app);
+// Koneksi database Firebase
 export const db = getFirestore(app);
-
-export const ADMIN_UID = "LI7FE6WawAZu3QUzjJfXMfeewRF3";
-export const ADMIN_EMAIL = "tdtns07@gmail.com";
-
-export function isAdmin(user) {
-  return Boolean(
-    user &&
-    user.uid === ADMIN_UID &&
-    user.email?.toLowerCase() === ADMIN_EMAIL
-  );
-}
