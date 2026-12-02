@@ -377,3 +377,132 @@ td strong { color: var(--navy); }
   .panel-card { padding: 15px; }
   .detail-grid { grid-template-columns: 1fr; }
 }
+
+/* =====================================
+   STATUS PESANAN
+===================================== */
+
+.status-select {
+  display: block;
+  width: 100%;
+  min-width: 155px;
+  max-width: 190px;
+  margin-top: 7px;
+  padding: 8px 10px;
+  border: 1px solid #dce4ed;
+  border-radius: 7px;
+  outline: none;
+  color: var(--ink);
+  background: #fff;
+  font-family: "DM Sans", sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.status-select:hover,
+.table-status-select:hover {
+  border-color: var(--blue);
+}
+
+.status-select:focus,
+.table-status-select:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(40, 91, 152, .10);
+}
+
+/* =====================================
+   TOMBOL KONFIRMASI TUNAI
+===================================== */
+
+.cash-button {
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 7px;
+  color: #fff;
+  background: #b47a18;
+  font-family: "DM Sans", sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .2s, transform .2s;
+}
+
+.cash-button:hover {
+  background: #946111;
+  transform: translateY(-1px);
+}
+
+.verify-button:hover {
+  background: #176b47;
+  transform: translateY(-1px);
+}
+
+.detail-button:hover {
+  color: #fff;
+  background: var(--blue);
+}
+
+/* =====================================
+   TOMBOL REFRESH
+===================================== */
+
+.refresh-button {
+  transition: background .2s, border-color .2s;
+}
+
+.refresh-button:hover:not(:disabled) {
+  border-color: var(--blue);
+  background: #f0f5fb;
+}
+
+.refresh-button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+/* =====================================
+   TABEL ADMIN
+===================================== */
+
+.table-wrap table {
+  min-width: 760px;
+}
+
+.table-wrap tbody tr {
+  transition: background .15s;
+}
+
+.table-wrap tbody tr:hover {
+  background: #fafcff;
+}
+
+.table-wrap td small {
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+/* =====================================
+   RESPONSIVE STATUS
+===================================== */
+
+@media (max-width: 700px) {
+  .status-select {
+    min-width: 145px;
+    font-size: 10px;
+  }
+
+  .cash-button,
+  .verify-button,
+  .detail-button {
+    padding: 8px 9px;
+  }
+
+  .table-wrap table {
+    min-width: 760px;
+  }
+}
