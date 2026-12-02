@@ -1504,18 +1504,14 @@ function updateSmokingIndicator(area) {
 }
 
 // Hanya ada satu fungsi renderTables
+
 function renderTables(area) {
   if (!tableGrid) return;
 
   const areaTables = tables[area] || [];
 
-  if (areaTitle) {
-    areaTitle.textContent = areaNames[area] || area;
-  }
-
-  if (areaLabel) {
-    areaLabel.textContent = areaNames[area] || area;
-  }
+  if (areaTitle) areaTitle.textContent = areaNames[area] || area;
+  if (areaLabel) areaLabel.textContent = areaNames[area] || area;
 
   updateSmokingIndicator(area);
 
@@ -1525,7 +1521,6 @@ function renderTables(area) {
         Belum ada meja tersedia di area ini.
       </p>
     `;
-
     return;
   }
 
@@ -1537,20 +1532,23 @@ function renderTables(area) {
     return `
       <button
         type="button"
-        class="table-card ${isOccupied ? "occupied" : ""} ${isSelected ? "selected" : ""}"
+        class="table-seat ${isOccupied ? "occupied" : "available"} ${isSelected ? "selected" : ""}"
         data-table="${tableId}"
         ${isOccupied ? "disabled" : ""}
       >
-        <span class="table-icon">🪑</span>
-        <span class="table-number">${escapeHTML(number)}</span>
-        <span class="table-status">
-          ${isOccupied ? "Terisi" : "Tersedia"}
+        <span class="seat-chair seat-top"></span>
+        <span class="seat-chair seat-right"></span>
+        <span class="seat-chair seat-bottom"></span>
+        <span class="seat-chair seat-left"></span>
+
+        <span class="seat-table">
+          <span>${escapeHTML(number)}</span>
         </span>
       </button>
     `;
   }).join("");
 
-  tableGrid.querySelectorAll(".table-card:not(:disabled)").forEach(button => {
+  tableGrid.querySelectorAll(".table-seat:not(:disabled)").forEach(button => {
     button.addEventListener("click", () => {
       selectedTable = button.dataset.table;
       tableArea = area;
@@ -1562,12 +1560,11 @@ function renderTables(area) {
           `Meja ${selectedTable.split(":")[1]} · ${areaNames[area]}`;
       }
 
-      if (confirmTableBtn) {
-        confirmTableBtn.disabled = false;
-      }
+      if (confirmTableBtn) confirmTableBtn.disabled = false;
     });
   });
 }
+
 
 // =============================================
 // LOAD MEJA DARI FIREBASE
